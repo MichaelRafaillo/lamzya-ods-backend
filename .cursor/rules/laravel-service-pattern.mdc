@@ -1,0 +1,54 @@
+---
+description: Laravel Service Pattern — thin controllers, logic in Services
+globs: **/*.php
+alwaysApply: false
+---
+
+# Laravel Service Pattern
+
+Controllers stay extremely thin. All business logic belongs in Service classes.
+
+## Controller Flow
+
+1. Receive request
+2. Validate via Form Request
+3. Call Service
+4. Return API response
+
+```php
+// ❌ BAD — logic/queries in controller
+public function store(Request $request)
+{
+    $data = $request->validate([...]);
+    $product = Product::create($data);
+    // ... calculations, integrations ...
+}
+
+// ✅ GOOD
+public function store(StoreProductRequest $request, ProductService $service)
+{
+    $product = $service->create($request->validated());
+    return new ProductResource($product);
+}
+```
+
+## Service Organization
+
+```
+app/Services/Product/ProductService.php
+app/Services/Order/OrderStatusService.php
+```
+
+Reuse existing services before creating new ones.
+
+## Must Follow
+
+- **Validation**: Form Requests only — no inline `$request->validate()` arrays unless explicitly requested.
+- **Database**: Eloquent in Services, scopes, or Query classes — never in controllers.
+- **Transactions**: Wrap multi-step DB writes in `DB::transaction()`.
+- **API**: RESTful (`GET/POST/PUT/PATCH/DELETE`); use API Resources when appropriate.
+- **Errors**: Throw exceptions; return consistent API structures — never raw exception messages to clients.
+
+## Avoid in Controllers
+
+Business logic, DB queries, complex calculations, integration calls.

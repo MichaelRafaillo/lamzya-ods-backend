@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\User\StoreUserRequest;
+use App\Http\Requests\User\UpdateUserRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Services\UserService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+class UserController extends Controller
+{
+    public function __construct(
+        private readonly UserService $userService,
+    ) {}
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $this->authorize('viewAny', User::class);
+
+        $users = $this->userService->list($request->only([
+            'search',
+            'role',
+            'is_active',
+            'per_page',
+        ]));
+
+        return UserResource::collection($users);
+    }
+
+    public function store(StoreUserRequest $request): JsonResponse
+    {
+        $data = $request->safe()->except(['avatar']);
+        $user = $this->userService->create($data, $request->file('avatar'));
+
+        return response()->json([
+            'message' => 'User created successfully.',
+            'data' => new UserResource($user),
+        ], 201);
+    }
+
+    public function show(User $user): UserResource
+    {
+        $this->authorize('view', $user);
+
+        return new UserResource($user);
+    }
+
+    public function update(UpdateUserRequest $request, User $user): JsonResponse
+    {
+        $data = $request->safe()->except(['avatar']);
+        $user = $this->userService->update($user, $data, $request->file('avatar'));
+
+        return response()->json([
+            'message' => 'User updated successfully.',
+            'data' => new UserResource($user),
+        ]);
+    }
+
+    public function destroy(Request $request, User $user): JsonResponse
+    {
+        $this->authorize('delete', $user);
+
+        if ($request->user()->is($user)) {
+            return response()->json([
+                'message' => 'You cannot delete your own account.',
+            ], 422);
+        }
+
+        $this->userService->delete($user);
+
+        return response()->json([
+            'message' => 'User deleted successfully.',
+        ]);
+    }
+}

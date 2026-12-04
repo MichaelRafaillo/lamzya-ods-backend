@@ -1,0 +1,36 @@
+---
+description: Backend naming, folder layout, and code quality standards
+globs: **/*.php
+alwaysApply: false
+---
+
+# Laravel Code Quality
+
+Follow SOLID, DRY, KISS, and Clean Code. Avoid duplicated logic.
+
+## Preferred Layout
+
+```
+app/Http/  Models/  Services/  Actions/  Jobs/
+app/Events/  Notifications/  Policies/  Traits/  Helpers/
+```
+
+Introduce `Repositories/` only when explicitly requested.
+
+## Naming
+
+| Kind | Example |
+|------|---------|
+| Service | `ProductService`, `InventoryService` |
+| Controller | `OrderController` |
+| Resource | `CustomerResource` |
+| Form Request | `UpdateOrderRequest` |
+
+Use clear, descriptive names — avoid ambiguous abbreviations.
+
+## Consistency
+
+- Match existing style, formatting, and naming in surrounding code.
+- Never rewrite working code only for personal preference.
+- Prefer maintainability over cleverness; avoid unnecessary dependencies.
+- Search the project and reuse before adding Services, Actions, Helpers, or Traits.

@@ -1,0 +1,328 @@
+InventoryStock
+           │
+     Inventories
+           │
+InventoryTransactions
+           │
+      ┌────┴─────┐
+      │          │
+ Purchase     Order
+      │          │
+      └────┬─────┘
+           │
+      OrderItems
+1. Products
+
+General information only.
+
+products
+Column	Description
+id	PK
+name	
+description	
+brand_id	
+category_id	
+status	
+created_at	
+updated_at	
+
+No price.
+
+No stock.
+
+No SKU.
+
+2. Product Variants
+
+Every sellable item.
+
+product_variants
+Column	Description
+id	
+product_id	
+title	
+sku	
+barcode	
+selling_price	
+cost_price	
+weight	
+is_default	
+status	
+
+Example
+
+id	Product	Variant
+1	T-Shirt	Red M
+2	T-Shirt	Red L
+3	Coffee Mug	Default
+3. Product Options
+product_options
+id	product_id	name
+1	1	Color
+2	1	Size
+4. Product Option Values
+product_option_values
+id	option_id	value
+1	Color	Red
+2	Color	Blue
+3	Size	M
+4	Size	L
+5. Variant Option Values
+variant_option_values
+variant_id	option_value_id
+1	Red
+1	M
+2	Red
+2	L
+6. Inventories
+
+Represents warehouses or stock locations.
+
+inventories
+Column
+id
+name
+code
+address
+is_active
+
+Example
+
+id	Name
+1	Main Warehouse
+2	Shop
+3	Alex Branch
+4	Damietta Warehouse
+7. Inventory Stock
+
+This table stores current stock per inventory.
+
+inventory_stock
+Column
+id
+inventory_id
+variant_id
+quantity
+reserved_quantity
+available_quantity
+
+Example
+
+Inventory	Variant	Qty
+Main Warehouse	Red M	50
+Shop	Red M	12
+Alex	Red M	7
+
+Total stock
+
+50 + 12 + 7 = 69
+8. Inventory Transactions
+
+Never directly update stock without recording a transaction.
+
+inventory_transactions
+Column
+id
+inventory_id
+variant_id
+type
+quantity
+balance_after
+reference_type
+reference_id
+user_id
+created_at
+
+Example
+
+Type	Qty
+Purchase	+100
+Sale	-2
+Transfer Out	-10
+Transfer In	+10
+Adjustment	-1
+Return	+2
+9. Inventory Transfers
+inventory_transfers
+id
+from_inventory_id
+to_inventory_id
+status
+created_by
+10. Inventory Transfer Items
+inventory_transfer_items
+
+| transfer_id |
+| variant_id |
+| quantity |
+
+When approved
+
+Warehouse A
+
+100
+↓
+90
+
+Warehouse B
+
+20
+↓
+30
+
+Two inventory transactions are created automatically.
+
+11. Orders
+orders
+Column
+id
+customer_id
+inventory_id
+order_number
+subtotal
+discount
+shipping
+tax
+total
+payment_status
+order_status
+
+Notice the order belongs to one inventory.
+
+That inventory will deduct stock.
+
+12. Order Items
+order_items
+Column
+id
+order_id
+product_id
+variant_id
+quantity
+unit_price
+discount
+tax
+total
+
+Snapshots
+
+| product_name |
+| variant_name |
+| sku |
+| barcode |
+
+Example
+
+Customer buys
+
+2 × Red M Shirt
+
+Warehouse selected
+
+Main Warehouse
+
+Order
+
+Inventory = Main Warehouse
+
+Stock
+
+Before
+
+Main = 50
+Shop = 12
+
+After
+
+Main = 48
+Shop = 12
+Inventory Reservation (Recommended)
+
+When the order is created:
+
+Quantity = 50
+
+Reserved = 2
+
+Available = 48
+
+After shipping:
+
+Quantity = 48
+
+Reserved = 0
+
+This prevents overselling while the order is awaiting fulfilment.
+
+13. Purchases
+purchase_orders
+Purchase Items
+purchase_order_items
+
+Receiving stock creates inventory transactions.
+
+14. Returns
+sales_returns
+Return Items
+sales_return_items
+
+Returned quantities are added back to inventory through inventory transactions.
+
+Stock Calculation
+
+Avoid calculating stock by summing transactions on every request because it becomes expensive as data grows.
+
+Maintain:
+
+inventory_stock
+
+Current Quantity
+Reserved Quantity
+Available Quantity
+
+Transactions remain the immutable audit log.
+
+Complete Example
+Product
+T-Shirt
+Variants
+Variant
+Red M
+Red L
+Blue M
+Inventories
+Name
+Main
+Shop
+Alex
+Inventory Stock
+Variant	Inventory	Qty
+Red M	Main	100
+Red M	Shop	25
+Red M	Alex	15
+
+Total stock
+
+140
+
+Customer buys 3 Red M from the Shop inventory.
+
+Before:
+
+Inventory	Qty
+Main	100
+Shop	25
+Alex	15
+
+After:
+
+Inventory	Qty
+Main	100
+Shop	22
+Alex	15
+
+this is the ai generated flow which matc my needs but not all
+- first we need to build the inventories and the products only  (no brands )
+
+- build category layer upper the product layer 
+</user_query>

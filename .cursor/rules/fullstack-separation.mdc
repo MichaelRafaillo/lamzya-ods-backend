@@ -1,0 +1,25 @@
+---
+description: Keep backend and frontend responsibilities fully separated
+alwaysApply: true
+---
+
+# Full-Stack Separation of Responsibilities
+
+This workspace has two independent repos. Never mix frontend and backend work.
+
+**Backend (this repo)** owns: business logic, validation, authorization, database, integrations, transactions, API responses.
+
+**Frontend (`figi-ods-frontend`)** owns: UI rendering, state, user interactions, API calls, forms, client-side routing.
+
+## Hard Rules
+
+- Business logic must never live in React — implement it here in Services.
+- Frontend changes belong in `figi-ods-frontend`, not this repo.
+- Repos stay decoupled through well-defined REST APIs only.
+- Prefer DashCode theme components on the frontend; do not invent parallel UI systems.
+
+## Before Implementing
+
+1. Confirm the change belongs in backend vs frontend.
+2. Reuse existing Services/Models before adding new ones.
+3. Keep changes minimal, focused, and consistent with existing architecture.
