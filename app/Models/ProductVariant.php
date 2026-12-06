@@ -21,6 +21,7 @@ class ProductVariant extends Model
         'sku',
         'barcode',
         'selling_price',
+        'compare_at_price',
         'cost_price',
         'weight',
         'is_default',
@@ -35,6 +36,7 @@ class ProductVariant extends Model
         return [
             'product_id' => 'integer',
             'selling_price' => 'decimal:2',
+            'compare_at_price' => 'decimal:2',
             'cost_price' => 'decimal:2',
             'weight' => 'decimal:3',
             'is_default' => 'boolean',

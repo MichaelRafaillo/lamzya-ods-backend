@@ -6,7 +6,6 @@ namespace App\Http\Requests\Product;
 
 use App\Enums\ProductStatus;
 use App\Enums\VariantStatus;
-use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -32,8 +31,17 @@ abstract class ProductPayloadRequest extends FormRequest
         return [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'name' => ['required', 'string', 'max:255'],
+            'slug' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('products', 'slug')->ignore($productId),
+            ],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', Rule::enum(ProductStatus::class)],
+            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_description' => ['nullable', 'string', 'max:1000'],
+            'published_at' => ['nullable', 'date'],
             'options' => ['sometimes', 'array'],
             'options.*.id' => ['nullable', 'integer'],
             'options.*.name' => ['required_with:options', 'string', 'max:255'],
@@ -49,6 +57,7 @@ abstract class ProductPayloadRequest extends FormRequest
             'variants.*.sku' => ['required', 'string', 'max:255'],
             'variants.*.barcode' => ['nullable', 'string', 'max:255'],
             'variants.*.selling_price' => ['sometimes', 'numeric', 'min:0'],
+            'variants.*.compare_at_price' => ['nullable', 'numeric', 'min:0'],
             'variants.*.cost_price' => ['sometimes', 'numeric', 'min:0'],
             'variants.*.weight' => ['nullable', 'numeric', 'min:0'],
             'variants.*.is_default' => ['sometimes', 'boolean'],

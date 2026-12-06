@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Inventory extends Model
 {
     use HasAppLogs;
+
     /**
      * @var list<string>
      */
@@ -19,6 +20,15 @@ class Inventory extends Model
         'code',
         'address',
         'is_active',
+        'is_storefront',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+        'is_storefront' => true,
     ];
 
     /**
@@ -28,6 +38,7 @@ class Inventory extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_storefront' => 'boolean',
         ];
     }
 

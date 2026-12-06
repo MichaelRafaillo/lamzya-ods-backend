@@ -12,6 +12,8 @@ use App\Models\ProductVariant;
 use App\Services\Admin\AppLogService;
 use App\Services\Inventory\InventoryStockService;
 use App\Support\MediaStorage;
+use App\Support\SlugGenerator;
+use App\Support\StorefrontInvalidator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -74,11 +76,18 @@ class ProductService
     public function create(array $data, array $newImages = []): Product
     {
         return DB::transaction(function () use ($data, $newImages): Product {
+            $slugSource = ! empty($data['slug']) ? (string) $data['slug'] : (string) $data['name'];
+            $data['slug'] = SlugGenerator::unique($slugSource, 'products');
+
             $product = Product::query()->create(Arr::only($data, [
                 'category_id',
                 'name',
+                'slug',
                 'description',
                 'status',
+                'meta_title',
+                'meta_description',
+                'published_at',
             ]));
 
             $valueIdMap = $this->syncOptions($product, $data['options'] ?? []);
@@ -92,7 +101,10 @@ class ProductService
 
             $this->appLogs->info($product, 'Product created', $product->name);
 
-            return $this->loadFull($product);
+            $loaded = $this->loadFull($product);
+            $this->invalidateStorefrontForProduct($loaded);
+
+            return $loaded;
         });
     }
 
@@ -103,11 +115,21 @@ class ProductService
     public function update(Product $product, array $data, array $newImages = []): Product
     {
         return DB::transaction(function () use ($product, $data, $newImages): Product {
+            $previousSlug = $product->slug;
+
+            if (! empty($data['slug'])) {
+                $data['slug'] = SlugGenerator::unique((string) $data['slug'], 'products', 'slug', $product->id);
+            }
+
             $product->update(Arr::only($data, [
                 'category_id',
                 'name',
+                'slug',
                 'description',
                 'status',
+                'meta_title',
+                'meta_description',
+                'published_at',
             ]));
 
             $valueIdMap = $this->syncOptions($product, $data['options'] ?? []);
@@ -121,19 +143,34 @@ class ProductService
 
             $this->appLogs->info($product, 'Product updated', $product->name);
 
-            return $this->loadFull($product->refresh());
+            $loaded = $this->loadFull($product->refresh());
+            $this->invalidateStorefrontForProduct($loaded, $previousSlug);
+
+            return $loaded;
         });
     }
 
     public function delete(Product $product): void
     {
         DB::transaction(function () use ($product): void {
+            $slug = $product->slug;
+            $categorySlug = $product->category?->slug;
+
             foreach ($product->images as $image) {
                 $this->deleteStoredPath($image->path);
             }
 
             $this->appLogs->info($product, 'Product deleted', $product->name);
             $product->delete();
+
+            $tags = ['products', 'product:'.$slug];
+            $paths = ['/products', '/products/'.$slug];
+            if ($categorySlug) {
+                $tags[] = 'category:'.$categorySlug;
+                $paths[] = '/categories/'.$categorySlug;
+            }
+
+            StorefrontInvalidator::invalidateCatalog($tags, $paths);
         });
     }
 
@@ -375,6 +412,9 @@ class ProductService
                 'sku' => $variantData['sku'],
                 'barcode' => $variantData['barcode'] ?? null,
                 'selling_price' => $variantData['selling_price'] ?? 0,
+                'compare_at_price' => array_key_exists('compare_at_price', $variantData)
+                    ? $variantData['compare_at_price']
+                    : ($variant?->compare_at_price),
                 'cost_price' => $variantData['cost_price'] ?? 0,
                 'weight' => $variantData['weight'] ?? null,
                 'is_default' => $index === $defaultIndex,
@@ -564,5 +604,23 @@ class ProductService
     private function deleteStoredPath(?string $path): void
     {
         MediaStorage::delete($path);
+    }
+
+    private function invalidateStorefrontForProduct(Product $product, ?string $previousSlug = null): void
+    {
+        $tags = ['products', 'product:'.$product->slug];
+        $paths = ['/', '/products', '/products/'.$product->slug];
+
+        if ($previousSlug && $previousSlug !== $product->slug) {
+            $tags[] = 'product:'.$previousSlug;
+            $paths[] = '/products/'.$previousSlug;
+        }
+
+        if ($product->relationLoaded('category') && $product->category?->slug) {
+            $tags[] = 'category:'.$product->category->slug;
+            $paths[] = '/categories/'.$product->category->slug;
+        }
+
+        StorefrontInvalidator::invalidateCatalog($tags, $paths);
     }
 }

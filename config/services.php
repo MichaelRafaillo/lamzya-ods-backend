@@ -31,4 +31,10 @@ return [
         ],
     ],
 
+    'storefront' => [
+        'revalidate_url' => env('STOREFRONT_REVALIDATE_URL'),
+        'revalidate_secret' => env('STOREFRONT_REVALIDATE_SECRET'),
+        'cache_ttl' => (int) env('STOREFRONT_CACHE_TTL', 600),
+    ],
+
 ];

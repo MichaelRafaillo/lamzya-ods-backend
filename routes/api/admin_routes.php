@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CmsBannerController;
+use App\Http\Controllers\Api\CmsPageController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\InventoryController;
@@ -33,6 +35,11 @@ Route::middleware(['auth:sanctum', 'throttle:api-admin'])->group(function (): vo
 
     Route::get('categories/options', [CategoryController::class, 'options'])->name('categories.options');
     Route::apiResource('categories', CategoryController::class);
+    Route::post('categories/{category}', [CategoryController::class, 'updateViaPost'])->name('categories.update-via-post');
+
+    Route::apiResource('cms-pages', CmsPageController::class);
+    Route::apiResource('cms-banners', CmsBannerController::class);
+    Route::post('cms-banners/{cms_banner}', [CmsBannerController::class, 'updateViaPost'])->name('cms-banners.update-via-post');
 
     Route::get('customers/options', [CustomerController::class, 'options'])->name('customers.options');
     Route::apiResource('customers', CustomerController::class);

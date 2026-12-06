@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\ProductVariant
+ * @mixin ProductVariant
  */
 class ProductVariantResource extends JsonResource
 {
@@ -24,6 +25,7 @@ class ProductVariantResource extends JsonResource
             'sku' => $this->sku,
             'barcode' => $this->barcode,
             'selling_price' => $this->selling_price,
+            'compare_at_price' => $this->compare_at_price,
             'cost_price' => $this->cost_price,
             'weight' => $this->weight,
             'is_default' => $this->is_default,

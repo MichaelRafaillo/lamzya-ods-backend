@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\Product
+ * @mixin Product
  */
 class ProductResource extends JsonResource
 {
@@ -24,15 +25,20 @@ class ProductResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'slug' => $this->slug,
             'description' => $this->description,
             'category_id' => $this->category_id,
             'category_name' => $this->whenLoaded('category', fn () => $this->category?->name),
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
+            'meta_title' => $this->meta_title,
+            'meta_description' => $this->meta_description,
+            'published_at' => $this->published_at?->toIso8601String(),
             'default_variant' => $defaultVariant ? [
                 'id' => $defaultVariant->id,
                 'sku' => $defaultVariant->sku,
                 'selling_price' => $defaultVariant->selling_price,
+                'compare_at_price' => $defaultVariant->compare_at_price,
             ] : null,
             'options' => ProductOptionResource::collection($this->whenLoaded('options')),
             'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),

@@ -6,7 +6,6 @@ namespace App\Http\Requests\Inventory;
 
 use App\Models\Inventory;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreInventoryRequest extends FormRequest
 {
@@ -25,6 +24,7 @@ class StoreInventoryRequest extends FormRequest
             'code' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:inventories,code'],
             'address' => ['nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
+            'is_storefront' => ['sometimes', 'boolean'],
         ];
     }
 }

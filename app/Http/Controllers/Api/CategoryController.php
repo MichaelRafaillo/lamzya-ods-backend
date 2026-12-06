@@ -44,7 +44,8 @@ class CategoryController extends Controller
 
     public function store(StoreCategoryRequest $request): JsonResponse
     {
-        $category = $this->categoryService->create($request->validated());
+        $data = $request->safe()->except(['image']);
+        $category = $this->categoryService->create($data, $request->file('image'));
 
         return response()->json([
             'message' => 'Category created successfully.',
@@ -63,12 +64,18 @@ class CategoryController extends Controller
 
     public function update(UpdateCategoryRequest $request, Category $category): JsonResponse
     {
-        $category = $this->categoryService->update($category, $request->validated());
+        $data = $request->safe()->except(['image']);
+        $category = $this->categoryService->update($category, $data, $request->file('image'));
 
         return response()->json([
             'message' => 'Category updated successfully.',
             'data' => new CategoryResource($category),
         ]);
+    }
+
+    public function updateViaPost(UpdateCategoryRequest $request, Category $category): JsonResponse
+    {
+        return $this->update($request, $category);
     }
 
     public function destroy(Category $category): JsonResponse

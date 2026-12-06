@@ -28,6 +28,7 @@ class UpdateInventoryRequest extends FormRequest
             'code' => ['sometimes', 'required', 'string', 'max:50', 'alpha_dash', Rule::unique('inventories', 'code')->ignore($inventoryId)],
             'address' => ['nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
+            'is_storefront' => ['sometimes', 'boolean'],
         ];
     }
 }

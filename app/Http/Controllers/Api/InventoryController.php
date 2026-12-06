@@ -27,6 +27,7 @@ class InventoryController extends Controller
         $inventories = $this->inventoryService->list($request->only([
             'search',
             'is_active',
+            'is_storefront',
             'per_page',
         ]));
 

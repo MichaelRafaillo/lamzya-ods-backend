@@ -10,6 +10,7 @@ use App\Models\InventoryStock;
 use App\Models\InventoryTransaction;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Support\StorefrontInvalidator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -84,7 +85,10 @@ class InventoryTransactionService
                 $actor,
             );
 
-            return $stock->refresh()->load(['variant.product', 'inventory']);
+            $refreshed = $stock->refresh()->load(['variant.product', 'inventory']);
+            $this->invalidateStorefrontIfApplicable($refreshed);
+
+            return $refreshed;
         });
     }
 
@@ -189,8 +193,30 @@ class InventoryTransactionService
                 $actor,
             );
 
-            return $stock->refresh()->load(['variant.product', 'inventory']);
+            $refreshed = $stock->refresh()->load(['variant.product', 'inventory']);
+            $this->invalidateStorefrontIfApplicable($refreshed);
+
+            return $refreshed;
         });
+    }
+
+    private function invalidateStorefrontIfApplicable(InventoryStock $stock): void
+    {
+        $inventory = $stock->inventory;
+        if (! $inventory || ! $inventory->is_active || ! $inventory->is_storefront) {
+            return;
+        }
+
+        $productSlug = $stock->variant?->product?->slug;
+        $tags = ['products'];
+        $paths = ['/products'];
+
+        if ($productSlug) {
+            $tags[] = 'product:'.$productSlug;
+            $paths[] = '/products/'.$productSlug;
+        }
+
+        StorefrontInvalidator::invalidateCatalog($tags, $paths);
     }
 
     private function recordTransaction(

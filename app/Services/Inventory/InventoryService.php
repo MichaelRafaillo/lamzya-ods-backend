@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Inventory;
 
 use App\Models\Inventory;
+use App\Models\InventoryStock;
+use App\Models\ProductVariant;
 use App\Services\Admin\AppLogService;
+use App\Support\StorefrontInvalidator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +20,7 @@ class InventoryService
     ) {}
 
     /**
-     * @param  array{search?: string, is_active?: bool|string, per_page?: int}  $filters
+     * @param  array{search?: string, is_active?: bool|string, is_storefront?: bool|string, per_page?: int}  $filters
      */
     public function list(array $filters = []): LengthAwarePaginator
     {
@@ -34,6 +37,10 @@ class InventoryService
 
         if (array_key_exists('is_active', $filters) && $filters['is_active'] !== null && $filters['is_active'] !== '') {
             $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN));
+        }
+
+        if (array_key_exists('is_storefront', $filters) && $filters['is_storefront'] !== null && $filters['is_storefront'] !== '') {
+            $query->where('is_storefront', filter_var($filters['is_storefront'], FILTER_VALIDATE_BOOLEAN));
         }
 
         $perPage = (int) ($filters['per_page'] ?? 15);
@@ -67,9 +74,9 @@ class InventoryService
             $inventory = Inventory::query()->create($data);
 
             if ($inventory->is_active) {
-                $variantIds = \App\Models\ProductVariant::query()->pluck('id');
+                $variantIds = ProductVariant::query()->pluck('id');
                 foreach ($variantIds as $variantId) {
-                    \App\Models\InventoryStock::query()->firstOrCreate(
+                    InventoryStock::query()->firstOrCreate(
                         [
                             'inventory_id' => $inventory->id,
                             'variant_id' => $variantId,
@@ -85,6 +92,10 @@ class InventoryService
 
             $this->appLogs->info($inventory, 'Inventory created', $inventory->name);
 
+            if ($inventory->is_active && $inventory->is_storefront) {
+                StorefrontInvalidator::invalidateCatalog(['products'], ['/products']);
+            }
+
             return $inventory;
         });
     }
@@ -95,10 +106,19 @@ class InventoryService
     public function update(Inventory $inventory, array $data): Inventory
     {
         return DB::transaction(function () use ($inventory, $data): Inventory {
-            $inventory->update($data);
-            $this->appLogs->info($inventory, 'Inventory updated', $inventory->name);
+            $wasActive = $inventory->is_active;
+            $wasStorefront = $inventory->is_storefront;
 
-            return $inventory->refresh();
+            $inventory->update($data);
+            $refreshed = $inventory->refresh();
+
+            $this->appLogs->info($refreshed, 'Inventory updated', $refreshed->name);
+
+            if ($wasActive !== $refreshed->is_active || $wasStorefront !== $refreshed->is_storefront) {
+                StorefrontInvalidator::invalidateCatalog(['products'], ['/', '/products']);
+            }
+
+            return $refreshed;
         });
     }
 
@@ -110,7 +130,13 @@ class InventoryService
             ]);
         }
 
+        $wasStorefront = $inventory->is_active && $inventory->is_storefront;
+
         $this->appLogs->info($inventory, 'Inventory deleted', $inventory->name);
         $inventory->delete();
+
+        if ($wasStorefront) {
+            StorefrontInvalidator::invalidateCatalog(['products'], ['/products']);
+        }
     }
 }
