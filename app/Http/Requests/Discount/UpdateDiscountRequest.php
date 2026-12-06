@@ -7,6 +7,7 @@ namespace App\Http\Requests\Discount;
 use App\Enums\DiscountType;
 use App\Models\Discount;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -29,6 +30,25 @@ class UpdateDiscountRequest extends FormRequest
             $discount?->type?->value,
             $discount?->value,
         );
+
+        $validator->after(function (Validator $validator) use ($discount): void {
+            // Either date may be omitted from the request, so fall back to the stored value for each.
+            $startsAt = array_key_exists('starts_at', $this->all())
+                ? $this->input('starts_at')
+                : $discount?->starts_at;
+
+            $endsAt = array_key_exists('ends_at', $this->all())
+                ? $this->input('ends_at')
+                : $discount?->ends_at;
+
+            if ($startsAt === null || $endsAt === null) {
+                return;
+            }
+
+            if (Carbon::parse($endsAt)->lt(Carbon::parse($startsAt))) {
+                $validator->errors()->add('ends_at', 'The ends at field must be a date after or equal to the starts at date.');
+            }
+        });
     }
 
     protected function prepareForValidation(): void
@@ -58,6 +78,7 @@ class UpdateDiscountRequest extends FormRequest
             'is_active' => ['sometimes', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
+            // Ordering against starts_at is checked in withValidator(), since starts_at may come from the stored discount.
         ];
     }
 }
