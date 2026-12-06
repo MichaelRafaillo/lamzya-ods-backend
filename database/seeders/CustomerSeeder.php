@@ -41,7 +41,7 @@ class CustomerSeeder extends Seeder
                     [
                         'first_name' => 'Jane',
                         'last_name' => 'Doe',
-                        'company' => 'Figi Studio',
+                        'company' => 'Lamzya Studio',
                         'address1' => '200 Queen Street',
                         'city' => 'Toronto',
                         'province' => 'Ontario',

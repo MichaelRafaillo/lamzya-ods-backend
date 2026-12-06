@@ -1,0 +1,34 @@
+---
+description: Modular monolith domain modules and boundaries for the commerce API
+alwaysApply: true
+---
+
+# Modular Monolith
+
+Organize domain code by module. Prefer `app/Services/{Module}/` (and matching Models, Form Requests, API Resources). Reuse a module before creating a new one.
+
+## Core Modules
+
+| Module | Responsibility |
+|---|---|
+| Catalog | Products, variants, categories, pricing reads |
+| Cart | Cart lines, merges, guest→user handoff |
+| Checkout | Address, shipping choice, totals, place order |
+| Orders | Order lifecycle, refunds, status transitions |
+| Payments | Provider calls, webhooks, idempotent capture |
+| Inventory | Stock levels, reservations, releases |
+| Customers | Accounts, addresses, auth-linked profile |
+| CMS | Content pages/blocks consumed by storefront |
+| Admin | Ops-facing aggregations; still uses domain services |
+
+## Boundaries
+
+```php
+// ❌ BAD — Cart logic inside Checkout controller
+// ✅ GOOD — CheckoutService calls CartService + InventoryService + PaymentService
+```
+
+- Cross-module calls go **service → service**, not controller → foreign models.
+- Multi-step writes (reserve stock + create order + charge): `DB::transaction()` + queued jobs for side effects.
+- Payments/webhooks must be **idempotent**.
+- Do not create a new top-level module for a single endpoint — extend the owning module.

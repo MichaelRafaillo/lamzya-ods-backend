@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
             ['username' => 'admin'],
             [
                 'name' => 'System Administrator',
-                'email' => 'admin@figi-ods.test',
+                'email' => 'admin@lamzya-ods.test',
                 'password' => Hash::make('password'),
                 'role' => UserRole::Administrator,
                 'avatar' => 'https://i.pravatar.cc/150?u=admin',

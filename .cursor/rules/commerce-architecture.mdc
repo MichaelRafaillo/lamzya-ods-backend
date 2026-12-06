@@ -1,0 +1,34 @@
+---
+description: Custom commerce stack — Laravel modular monolith API boundaries
+alwaysApply: true
+---
+
+# Commerce Architecture (Backend)
+
+Stack: **Laravel API** · MySQL 8 · Redis · S3 · Modular Monolith.
+
+Clients (separate repos/apps — never built here):
+
+| Surface | Stack | Talks to this API |
+|---|---|---|
+| Public storefront | Next.js + React + TypeScript | Yes (catalog, cart, checkout) |
+| Admin dashboard | React + TypeScript SPA | Yes (ops, catalog mgmt) |
+
+## This Repo Owns
+
+Business logic, validation, authorization, DB, queues, integrations, transactions, API contracts.
+
+## Hard Rules
+
+- Remain a **modular monolith** — one deployable Laravel app; no microservices by default.
+- All domain logic lives in Services/modules — never in controllers or in any React app.
+- Expose stable REST APIs only; clients must not reach MySQL/Redis/S3 directly.
+- **MySQL**: source of truth for products, carts, orders, customers.
+- **Redis**: cache, sessions, queues — never durable order/payment state.
+- **S3**: media and file storage only — never business records.
+
+## Do Not
+
+- Put storefront/admin UI, Next.js pages, or React components in this repo.
+- Duplicate checkout/pricing/inventory rules on the client.
+- Split modules into separate services unless scale or team boundaries require it.
