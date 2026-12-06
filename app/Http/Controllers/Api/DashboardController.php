@@ -6,7 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Services\DashboardService;
+use App\Services\Admin\DashboardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

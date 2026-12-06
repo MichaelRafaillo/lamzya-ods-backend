@@ -10,7 +10,7 @@ use App\Http\Requests\Inventory\StoreInventoryTransferRequest;
 use App\Http\Requests\Inventory\UpdateInventoryTransferRequest;
 use App\Http\Resources\InventoryTransferResource;
 use App\Models\InventoryTransfer;
-use App\Services\InventoryTransferService;
+use App\Services\Inventory\InventoryTransferService;
 use Illuminate\Http\JsonResponse;
 
 class InventoryTransferController extends Controller

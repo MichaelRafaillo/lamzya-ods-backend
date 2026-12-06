@@ -6,7 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\EmailMarketingState;
 use App\Models\Customer;
-use App\Services\CustomerService;
+use App\Services\Customers\CustomerService;
 use Illuminate\Database\Seeder;
 
 class CustomerSeeder extends Seeder
@@ -84,6 +84,7 @@ class CustomerSeeder extends Seeder
 
             if ($existing) {
                 $service->update($existing, $sample);
+
                 continue;
             }
 

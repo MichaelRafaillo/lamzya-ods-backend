@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Support\MediaStorage;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -13,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
@@ -66,24 +68,7 @@ class User extends Authenticatable
 
     protected function avatarUrl(): Attribute
     {
-        return Attribute::get(function (): ?string {
-            if (blank($this->avatar)) {
-                return null;
-            }
-
-            if (str_starts_with($this->avatar, 'http://') || str_starts_with($this->avatar, 'https://')) {
-                return $this->avatar;
-            }
-
-            $path = '/storage/'.$this->avatar;
-
-            // Prefer the current API host so SPA clients always get a reachable URL.
-            if (! app()->runningInConsole() && request()) {
-                return request()->getSchemeAndHttpHost().$path;
-            }
-
-            return rtrim((string) config('app.url'), '/').$path;
-        });
+        return Attribute::get(fn (): ?string => MediaStorage::url($this->avatar));
     }
 
     public function isAdministrator(): bool

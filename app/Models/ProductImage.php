@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\MediaStorage;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,21 +47,7 @@ class ProductImage extends Model
 
     public static function publicUrl(?string $path): ?string
     {
-        if (blank($path)) {
-            return null;
-        }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
-        }
-
-        $storagePath = '/storage/'.$path;
-
-        if (! app()->runningInConsole() && request()) {
-            return request()->getSchemeAndHttpHost().$storagePath;
-        }
-
-        return rtrim((string) config('app.url'), '/').$storagePath;
+        return MediaStorage::url($path);
     }
 
     public function product(): BelongsTo

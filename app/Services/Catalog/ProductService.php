@@ -2,18 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Catalog;
 
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductOption;
 use App\Models\ProductOptionValue;
 use App\Models\ProductVariant;
+use App\Services\Admin\AppLogService;
+use App\Services\Inventory\InventoryStockService;
+use App\Support\MediaStorage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ProductService
@@ -549,7 +551,7 @@ class ProductService
                 continue;
             }
 
-            $path = $file->store('products', 'public');
+            $path = MediaStorage::store($file, 'products');
             ProductImage::query()->create([
                 'product_id' => $product->id,
                 'path' => $path,
@@ -561,16 +563,6 @@ class ProductService
 
     private function deleteStoredPath(?string $path): void
     {
-        if (blank($path)) {
-            return;
-        }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return;
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
-        }
+        MediaStorage::delete($path);
     }
 }

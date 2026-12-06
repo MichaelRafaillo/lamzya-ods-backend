@@ -2,16 +2,31 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Admin;
 
+use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\MediaStorage;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class UserService
 {
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    public function roles(): array
+    {
+        return array_values(array_map(
+            static fn (UserRole $role): array => [
+                'value' => $role->value,
+                'label' => $role->label(),
+            ],
+            UserRole::cases(),
+        ));
+    }
+
     /**
      * @param  array{search?: string, role?: string, is_active?: bool|string, per_page?: int}  $filters
      */
@@ -88,21 +103,11 @@ class UserService
 
     private function storeAvatar(UploadedFile $avatar): string
     {
-        return $avatar->store('avatars', 'public');
+        return MediaStorage::store($avatar, 'avatars');
     }
 
     private function deleteStoredAvatar(?string $path): void
     {
-        if (blank($path)) {
-            return;
-        }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return;
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
-        }
+        MediaStorage::delete($path);
     }
 }

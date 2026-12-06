@@ -10,7 +10,7 @@ use App\Http\Requests\Inventory\StoreInventoryPurchaseRequest;
 use App\Http\Requests\Inventory\UpdateInventoryPurchaseRequest;
 use App\Http\Resources\InventoryPurchaseResource;
 use App\Models\InventoryPurchase;
-use App\Services\InventoryPurchaseService;
+use App\Services\Inventory\InventoryPurchaseService;
 use Illuminate\Http\JsonResponse;
 
 class InventoryPurchaseController extends Controller

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Services;
+namespace App\Services\Inventory;
 
 use App\Enums\InventoryTransactionType;
 use App\Enums\InventoryTransferStatus;
@@ -12,6 +12,7 @@ use App\Models\InventoryTransfer;
 use App\Models\InventoryTransferItem;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\Admin\AppLogService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

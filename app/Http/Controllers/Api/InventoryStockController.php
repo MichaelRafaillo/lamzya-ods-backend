@@ -13,7 +13,7 @@ use App\Http\Resources\InventoryStockResource;
 use App\Http\Resources\InventoryTransactionResource;
 use App\Models\Inventory;
 use App\Models\ProductVariant;
-use App\Services\InventoryStockService;
+use App\Services\Inventory\InventoryStockService;
 use Illuminate\Http\JsonResponse;
 
 class InventoryStockController extends Controller

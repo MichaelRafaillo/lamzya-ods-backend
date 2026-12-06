@@ -9,7 +9,7 @@ use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
-use App\Services\UserService;
+use App\Services\Admin\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -19,6 +19,13 @@ class UserController extends Controller
     public function __construct(
         private readonly UserService $userService,
     ) {}
+
+    public function roles(): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->userService->roles(),
+        ]);
+    }
 
     public function index(Request $request): AnonymousResourceCollection
     {
