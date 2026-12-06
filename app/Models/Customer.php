@@ -6,17 +6,23 @@ namespace App\Models;
 
 use App\Enums\EmailMarketingState;
 use App\Models\Concerns\HasAppLogs;
+use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
-class Customer extends Model
+class Customer extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\CustomerFactory> */
+    /** @use HasFactory<CustomerFactory> */
+    use HasApiTokens;
+
     use HasAppLogs;
     use HasFactory;
+    use Notifiable;
 
     /**
      * @var list<string>
@@ -26,11 +32,21 @@ class Customer extends Model
         'first_name',
         'last_name',
         'email',
+        'password',
+        'email_verified_at',
         'email_marketing_state',
         'phone',
         'image_url',
         'tags',
         'default_address_id',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
     ];
 
     /**
@@ -46,6 +62,8 @@ class Customer extends Model
     protected function casts(): array
     {
         return [
+            'password' => 'hashed',
+            'email_verified_at' => 'datetime',
             'email_marketing_state' => EmailMarketingState::class,
             'tags' => 'array',
             'default_address_id' => 'integer',
@@ -60,6 +78,11 @@ class Customer extends Model
     public function defaultAddress(): BelongsTo
     {
         return $this->belongsTo(CustomerAddress::class, 'default_address_id');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
     }
 
     protected function displayName(): Attribute

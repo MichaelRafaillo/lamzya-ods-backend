@@ -8,7 +8,9 @@ use App\Enums\OrderFeedbackStatus;
 use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderShipmentMethod;
 use App\Enums\OrderStatus;
+use App\Enums\OrderStockState;
 use App\Models\Concerns\HasAppLogs;
+use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,8 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
-    /** @use HasFactory<\Database\Factories\OrderFactory> */
+    /** @use HasFactory<OrderFactory> */
     use HasAppLogs;
+
     use HasFactory;
 
     /**
@@ -25,6 +28,7 @@ class Order extends Model
      */
     protected $fillable = [
         'number',
+        'guest_token',
         'name',
         'shopify_gid',
         'shopify_order_number',
@@ -32,8 +36,10 @@ class Order extends Model
         'customer_id',
         'customer_snapshot',
         'shipping_address_snapshot',
+        'shipping_rate_snapshot',
         'subtotal_price',
         'total_discounts',
+        'discount_code',
         'total_shipping',
         'total_tax',
         'total_price',
@@ -53,6 +59,7 @@ class Order extends Model
         'shipment_note',
         'tags',
         'inventory_id',
+        'stock_state',
     ];
 
     /**
@@ -60,6 +67,7 @@ class Order extends Model
      */
     protected $attributes = [
         'status' => 'new',
+        'stock_state' => 'none',
         'is_paid' => false,
         'subtotal_price' => 0,
         'total_discounts' => 0,
@@ -80,6 +88,7 @@ class Order extends Model
             'inventory_id' => 'integer',
             'customer_snapshot' => 'array',
             'shipping_address_snapshot' => 'array',
+            'shipping_rate_snapshot' => 'array',
             'tags' => 'array',
             'subtotal_price' => 'decimal:2',
             'total_discounts' => 'decimal:2',
@@ -87,6 +96,7 @@ class Order extends Model
             'total_tax' => 'decimal:2',
             'total_price' => 'decimal:2',
             'status' => OrderStatus::class,
+            'stock_state' => OrderStockState::class,
             'delivery_date' => 'date',
             'shopify_ordered_at' => 'datetime',
             'shipment_method' => OrderShipmentMethod::class,
@@ -126,6 +136,10 @@ class Order extends Model
             $number = ltrim((string) $this->shopify_order_number, '#');
 
             return '#'.$number;
+        }
+
+        if (filled($this->name)) {
+            return (string) $this->name;
         }
 
         return 'Order '.$this->id;

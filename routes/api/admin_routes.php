@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CmsBannerController;
 use App\Http\Controllers\Api\CmsPageController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryPurchaseController;
 use App\Http\Controllers\Api\InventoryStockController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Api\InventoryTransferController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductVariantController;
+use App\Http\Controllers\Api\ShippingRateController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,14 +25,14 @@ Route::prefix('auth')->as('auth.')->group(function (): void {
         ->middleware('throttle:api-auth')
         ->name('login');
 
-    Route::middleware(['auth:sanctum', 'throttle:api-admin'])->group(function (): void {
+    Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(function (): void {
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::post('/logout-all', [AuthController::class, 'logoutAll'])->name('logout-all');
     });
 });
 
-Route::middleware(['auth:sanctum', 'throttle:api-admin'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(function (): void {
     Route::get('/roles', [UserController::class, 'roles'])->name('roles.index');
 
     Route::get('categories/options', [CategoryController::class, 'options'])->name('categories.options');
@@ -40,6 +42,9 @@ Route::middleware(['auth:sanctum', 'throttle:api-admin'])->group(function (): vo
     Route::apiResource('cms-pages', CmsPageController::class);
     Route::apiResource('cms-banners', CmsBannerController::class);
     Route::post('cms-banners/{cms_banner}', [CmsBannerController::class, 'updateViaPost'])->name('cms-banners.update-via-post');
+
+    Route::apiResource('shipping-rates', ShippingRateController::class);
+    Route::apiResource('discounts', DiscountController::class);
 
     Route::get('customers/options', [CustomerController::class, 'options'])->name('customers.options');
     Route::apiResource('customers', CustomerController::class);

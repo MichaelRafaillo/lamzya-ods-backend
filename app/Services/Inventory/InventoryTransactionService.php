@@ -200,6 +200,179 @@ class InventoryTransactionService
         });
     }
 
+    public function reserveQuantity(
+        Inventory $inventory,
+        ProductVariant $variant,
+        int $quantity,
+        ?Model $reference = null,
+        ?User $actor = null,
+    ): InventoryStock {
+        if ($quantity <= 0) {
+            throw ValidationException::withMessages([
+                'quantity' => ['Reserve quantity must be positive.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($inventory, $variant, $quantity, $reference, $actor): InventoryStock {
+            $stock = InventoryStock::query()
+                ->where('inventory_id', $inventory->id)
+                ->where('variant_id', $variant->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $stock) {
+                $stock = InventoryStock::query()->create([
+                    'inventory_id' => $inventory->id,
+                    'variant_id' => $variant->id,
+                    'quantity' => 0,
+                    'reserved_quantity' => 0,
+                    'available_quantity' => 0,
+                ]);
+                $stock = InventoryStock::query()->whereKey($stock->id)->lockForUpdate()->firstOrFail();
+            }
+
+            $available = $stock->quantity - $stock->reserved_quantity;
+            if ($available < $quantity) {
+                throw ValidationException::withMessages([
+                    'stock' => ["Insufficient available stock for SKU {$variant->sku} (requested {$quantity}, available {$available})."],
+                ]);
+            }
+
+            $newReserved = $stock->reserved_quantity + $quantity;
+            $newAvailable = $stock->quantity - $newReserved;
+
+            $stock->update([
+                'reserved_quantity' => $newReserved,
+                'available_quantity' => $newAvailable,
+            ]);
+
+            $this->recordTransaction(
+                $inventory,
+                $variant,
+                InventoryTransactionType::Reserve,
+                $quantity,
+                $newAvailable,
+                $reference,
+                $actor,
+            );
+
+            $refreshed = $stock->refresh()->load(['variant.product', 'inventory']);
+            $this->invalidateStorefrontIfApplicable($refreshed);
+
+            return $refreshed;
+        });
+    }
+
+    public function releaseReservedQuantity(
+        Inventory $inventory,
+        ProductVariant $variant,
+        int $quantity,
+        ?Model $reference = null,
+        ?User $actor = null,
+    ): InventoryStock {
+        return DB::transaction(function () use ($inventory, $variant, $quantity, $reference, $actor): InventoryStock {
+            $stock = InventoryStock::query()
+                ->where('inventory_id', $inventory->id)
+                ->where('variant_id', $variant->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $stock) {
+                throw ValidationException::withMessages([
+                    'stock' => ['Stock record not found for release.'],
+                ]);
+            }
+
+            $releaseQty = min(max(0, $quantity), $stock->reserved_quantity);
+            if ($releaseQty === 0) {
+                return $stock->load(['variant.product', 'inventory']);
+            }
+
+            $newReserved = $stock->reserved_quantity - $releaseQty;
+            $newAvailable = $stock->quantity - $newReserved;
+
+            $stock->update([
+                'reserved_quantity' => $newReserved,
+                'available_quantity' => $newAvailable,
+            ]);
+
+            $this->recordTransaction(
+                $inventory,
+                $variant,
+                InventoryTransactionType::Release,
+                -$releaseQty,
+                $newAvailable,
+                $reference,
+                $actor,
+            );
+
+            $refreshed = $stock->refresh()->load(['variant.product', 'inventory']);
+            $this->invalidateStorefrontIfApplicable($refreshed);
+
+            return $refreshed;
+        });
+    }
+
+    public function commitReservedSale(
+        Inventory $inventory,
+        ProductVariant $variant,
+        int $quantity,
+        ?Model $reference = null,
+        ?User $actor = null,
+    ): InventoryStock {
+        if ($quantity <= 0) {
+            throw ValidationException::withMessages([
+                'quantity' => ['Sale quantity must be positive.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($inventory, $variant, $quantity, $reference, $actor): InventoryStock {
+            $stock = InventoryStock::query()
+                ->where('inventory_id', $inventory->id)
+                ->where('variant_id', $variant->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $stock || $stock->quantity < $quantity) {
+                throw ValidationException::withMessages([
+                    'stock' => ["Insufficient on-hand stock to fulfill SKU {$variant->sku}."],
+                ]);
+            }
+
+            $consumedReservation = min($quantity, $stock->reserved_quantity);
+            $newOnHand = $stock->quantity - $quantity;
+            $newReserved = $stock->reserved_quantity - $consumedReservation;
+            $newAvailable = $newOnHand - $newReserved;
+
+            if ($newAvailable < 0) {
+                throw ValidationException::withMessages([
+                    'stock' => ["Fulfilling SKU {$variant->sku} would violate active stock reservations."],
+                ]);
+            }
+
+            $stock->update([
+                'quantity' => $newOnHand,
+                'reserved_quantity' => $newReserved,
+                'available_quantity' => $newAvailable,
+            ]);
+
+            $this->recordTransaction(
+                $inventory,
+                $variant,
+                InventoryTransactionType::Sale,
+                -$quantity,
+                $newOnHand,
+                $reference,
+                $actor,
+            );
+
+            $refreshed = $stock->refresh()->load(['variant.product', 'inventory']);
+            $this->invalidateStorefrontIfApplicable($refreshed);
+
+            return $refreshed;
+        });
+    }
+
     private function invalidateStorefrontIfApplicable(InventoryStock $stock): void
     {
         $inventory = $stock->inventory;

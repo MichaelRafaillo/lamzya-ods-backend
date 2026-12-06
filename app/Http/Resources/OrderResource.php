@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Enums\OrderStatus;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\Order
+ * @mixin Order
  */
 class OrderResource extends JsonResource
 {
@@ -32,11 +33,14 @@ class OrderResource extends JsonResource
             'customer_id' => $this->customer_id,
             'customer_snapshot' => $this->customer_snapshot,
             'shipping_address_snapshot' => $this->shipping_address_snapshot,
+            'shipping_rate_snapshot' => $this->shipping_rate_snapshot,
             'subtotal_price' => $this->subtotal_price,
             'total_discounts' => $this->total_discounts,
+            'discount_code' => $this->discount_code,
             'total_shipping' => $this->total_shipping,
             'total_tax' => $this->total_tax,
             'total_price' => $this->total_price,
+            'stock_state' => $this->stock_state?->value,
             'status' => $status?->value,
             'status_label' => $status?->label(),
             'is_closed' => $status?->isClosed() ?? false,
