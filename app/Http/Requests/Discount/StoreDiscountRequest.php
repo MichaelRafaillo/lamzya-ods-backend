@@ -7,12 +7,20 @@ namespace App\Http\Requests\Discount;
 use App\Enums\DiscountType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreDiscountRequest extends FormRequest
 {
+    use EnsuresPercentageValueWithinLimit;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $this->ensurePercentageValueWithinLimit($validator);
     }
 
     protected function prepareForValidation(): void

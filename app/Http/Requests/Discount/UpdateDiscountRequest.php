@@ -8,12 +8,27 @@ use App\Enums\DiscountType;
 use App\Models\Discount;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateDiscountRequest extends FormRequest
 {
+    use EnsuresPercentageValueWithinLimit;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        /** @var Discount|null $discount */
+        $discount = $this->route('discount');
+
+        $this->ensurePercentageValueWithinLimit(
+            $validator,
+            $discount?->type?->value,
+            $discount?->value,
+        );
     }
 
     protected function prepareForValidation(): void
