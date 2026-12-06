@@ -18,9 +18,11 @@ return [
     |
     */
 
+    // localhost:3000 is deliberately not stateful: the Next.js storefront authenticates with
+    // bearer tokens, and stateful origins are forced through session + CSRF checks on POST.
     'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
         '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
+        'localhost,127.0.0.1,127.0.0.1:8000,::1',
         Sanctum::currentApplicationUrlWithPort(),
         // Sanctum::currentRequestHost(),
     ))),
