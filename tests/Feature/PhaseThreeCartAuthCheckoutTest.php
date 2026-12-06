@@ -544,6 +544,84 @@ class PhaseThreeCartAuthCheckoutTest extends TestCase
             ->assertJsonPath('data.0.number', $orderNumber);
     }
 
+    public function test_checkout_requires_one_storefront_warehouse_to_cover_every_item(): void
+    {
+        $overflow = Inventory::query()->create([
+            'name' => 'Overflow Storefront',
+            'code' => 'OVF-SF',
+            'is_active' => true,
+            'is_storefront' => true,
+        ]);
+
+        // Main warehouse keeps mugs but has no plates; overflow holds plates only.
+        InventoryStock::query()
+            ->where('inventory_id', $this->warehouse->id)
+            ->where('variant_id', $this->plateVariant->id)
+            ->update(['quantity' => 0, 'available_quantity' => 0]);
+
+        InventoryStock::query()->create([
+            'inventory_id' => $overflow->id,
+            'variant_id' => $this->plateVariant->id,
+            'quantity' => 5,
+            'reserved_quantity' => 0,
+            'available_quantity' => 5,
+        ]);
+
+        // The cart-level stock check sums across warehouses, so both lines are shown as available.
+        $cartToken = (string) $this->postJson('/api/v1/storefront/cart/items', [
+            'variant_id' => $this->mugVariant->id,
+            'quantity' => 2,
+        ])->assertOk()->json('data.token');
+
+        $this->withHeader('X-Cart-Token', $cartToken)
+            ->postJson('/api/v1/storefront/cart/items', [
+                'variant_id' => $this->plateVariant->id,
+                'quantity' => 1,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.all_items_in_stock', true);
+
+        // The checkout preview reports why the order cannot be placed.
+        $summary = $this->withHeader('X-Cart-Token', $cartToken)
+            ->postJson('/api/v1/storefront/checkout/summary', [
+                'shipping_address' => ['territory_code' => 'EG', 'zone_code' => 'CAI'],
+                'shipping_rate_id' => $this->cairoInHouseRate->id,
+            ])
+            ->assertOk();
+
+        $this->assertFalse((bool) $summary->json('data.ready_to_place_order'));
+        $this->assertStringContainsString('No single storefront warehouse', (string) $summary->json('data.stock_issue'));
+        $this->assertStringContainsString('PLT-001', (string) $summary->json('data.stock_issue'));
+
+        // Placing the order fails with a clear validation error and leaves no trace behind.
+        $this->withHeader('X-Cart-Token', $cartToken)
+            ->postJson('/api/v1/storefront/checkout/place-order', [
+                'customer' => [
+                    'first_name' => 'Split',
+                    'last_name' => 'Stock',
+                    'email' => 'split@example.com',
+                    'phone' => '+201000000001',
+                ],
+                'shipping_address' => [
+                    'first_name' => 'Split',
+                    'last_name' => 'Stock',
+                    'address1' => '1 Warehouse Rd',
+                    'city' => 'Cairo',
+                    'territory_code' => 'EG',
+                    'zone_code' => 'CAI',
+                    'phone' => '+201000000001',
+                ],
+                'shipping_rate_id' => $this->cairoInHouseRate->id,
+                'payment_method' => 'cod',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['stock']);
+
+        $this->assertSame(0, Order::query()->count());
+        $this->assertSame(0, InventoryStock::query()->where('inventory_id', $overflow->id)->value('reserved_quantity'));
+        $this->assertSame(0, InventoryStock::query()->where('inventory_id', $this->warehouse->id)->where('variant_id', $this->mugVariant->id)->value('reserved_quantity'));
+    }
+
     public function test_full_stock_lifecycle_reserve_commit_sale_return_and_pre_fulfillment_release(): void
     {
         $admin = User::factory()->create([

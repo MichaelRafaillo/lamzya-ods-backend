@@ -12,6 +12,7 @@ use App\Enums\OrderStockState;
 use App\Enums\ProductStatus;
 use App\Enums\VariantStatus;
 use App\Jobs\SendOrderConfirmationJob;
+use App\Models\Cart;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Order;
@@ -56,6 +57,7 @@ class CheckoutService
 
         $presented = $this->cartService->present($cart);
         $subtotal = round((float) $presented['subtotal'], 2);
+        $stockIssue = $this->orderInventory->fulfillmentIssue($this->variantQuantitiesFor($cart));
 
         $effectiveDiscountCode = $discountCode !== null
             ? trim($discountCode)
@@ -123,8 +125,26 @@ class CheckoutService
                 'tax' => '0.00',
                 'total' => number_format($totalPrice, 2, '.', ''),
             ],
-            'ready_to_place_order' => (bool) $presented['all_items_in_stock'] && $selectedEntry !== null,
+            'stock_issue' => $stockIssue,
+            'ready_to_place_order' => (bool) $presented['all_items_in_stock']
+                && $stockIssue === null
+                && $selectedEntry !== null,
         ];
+    }
+
+    /**
+     * @return array<int, int> [variant_id => quantity]
+     */
+    private function variantQuantitiesFor(Cart $cart): array
+    {
+        $quantities = [];
+
+        foreach ($cart->items as $item) {
+            $variantId = (int) $item->variant_id;
+            $quantities[$variantId] = ($quantities[$variantId] ?? 0) + (int) $item->quantity;
+        }
+
+        return $quantities;
     }
 
     /**

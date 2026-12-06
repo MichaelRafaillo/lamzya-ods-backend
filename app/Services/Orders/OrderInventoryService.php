@@ -10,6 +10,7 @@ use App\Enums\OrderStockState;
 use App\Models\Inventory;
 use App\Models\InventoryStock;
 use App\Models\Order;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\Inventory\InventoryTransactionService;
 use Illuminate\Validation\ValidationException;
@@ -21,46 +22,34 @@ class OrderInventoryService
     ) {}
 
     /**
-     * Select an active storefront warehouse capable of fulfilling the requested items.
+     * Select the storefront warehouse that can fulfill every requested item.
+     * An order is always fulfilled from one warehouse, so no single warehouse
+     * covering all items is a hard failure.
      *
      * @param  array<int, int>  $variantQuantities  [variant_id => quantity]
      */
     public function selectStorefrontInventory(array $variantQuantities): Inventory
     {
-        $inventories = Inventory::query()
-            ->where('is_active', true)
-            ->where('is_storefront', true)
-            ->orderBy('id')
-            ->get();
+        [$inventory, $issue] = $this->resolveFulfillingInventory($variantQuantities);
 
-        if ($inventories->isEmpty()) {
+        if ($inventory === null) {
             throw ValidationException::withMessages([
-                'stock' => ['No active storefront warehouse is available to fulfill this order.'],
+                'stock' => [$issue],
             ]);
         }
 
-        $variantIds = array_keys($variantQuantities);
+        return $inventory;
+    }
 
-        foreach ($inventories as $candidate) {
-            $availableByVariant = InventoryStock::query()
-                ->where('inventory_id', $candidate->id)
-                ->whereIn('variant_id', $variantIds)
-                ->pluck('available_quantity', 'variant_id');
-
-            $canFulfillAll = true;
-            foreach ($variantQuantities as $variantId => $qty) {
-                if ((int) ($availableByVariant[$variantId] ?? 0) < $qty) {
-                    $canFulfillAll = false;
-                    break;
-                }
-            }
-
-            if ($canFulfillAll) {
-                return $candidate;
-            }
-        }
-
-        return $inventories->first();
+    /**
+     * Non-throwing counterpart of selectStorefrontInventory for checkout previews.
+     *
+     * @param  array<int, int>  $variantQuantities  [variant_id => quantity]
+     * @return string|null null when a single storefront warehouse can fulfill the order
+     */
+    public function fulfillmentIssue(array $variantQuantities): ?string
+    {
+        return $this->resolveFulfillingInventory($variantQuantities)[1];
     }
 
     public function reserveForOrder(Order $order, ?User $actor = null): void
@@ -187,5 +176,63 @@ class OrderInventoryService
         }
 
         $order->update(['stock_state' => OrderStockState::Released->value]);
+    }
+
+    /**
+     * Returns the first active storefront warehouse that covers all items, or
+     * null plus a shopper-facing message listing the shortages in the closest warehouse.
+     *
+     * @param  array<int, int>  $variantQuantities  [variant_id => quantity]
+     * @return array{0: Inventory|null, 1: string|null}
+     */
+    private function resolveFulfillingInventory(array $variantQuantities): array
+    {
+        $inventories = Inventory::query()
+            ->where('is_active', true)
+            ->where('is_storefront', true)
+            ->orderBy('id')
+            ->get();
+
+        if ($inventories->isEmpty()) {
+            return [null, 'No active storefront warehouse is available to fulfill this order.'];
+        }
+
+        $variantIds = array_keys($variantQuantities);
+        $variants = ProductVariant::query()->whereIn('id', $variantIds)->get()->keyBy('id');
+
+        /** @var list<string>|null $closestShortages */
+        $closestShortages = null;
+
+        foreach ($inventories as $candidate) {
+            $available = InventoryStock::query()
+                ->where('inventory_id', $candidate->id)
+                ->whereIn('variant_id', $variantIds)
+                ->pluck('available_quantity', 'variant_id');
+
+            $shortages = [];
+            foreach ($variantQuantities as $variantId => $qty) {
+                $have = (int) ($available[$variantId] ?? 0);
+
+                if ($have < $qty) {
+                    $label = $variants->get($variantId)?->sku ?? '#'.$variantId;
+                    $shortages[] = "{$label} (need {$qty}, have {$have})";
+                }
+            }
+
+            if ($shortages === []) {
+                return [$candidate, null];
+            }
+
+            if ($closestShortages === null || count($shortages) < count($closestShortages)) {
+                $closestShortages = $shortages;
+            }
+        }
+
+        return [
+            null,
+            'No single storefront warehouse has enough stock for every item in this order. Short: '
+                .implode(', ', $closestShortages ?? [])
+                .'. Reduce quantities or order these items separately.',
+        ];
     }
 }
