@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Customer\StoreCustomerCommentRequest;
 use App\Http\Requests\Customer\StoreCustomerRequest;
 use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Http\Resources\CustomerResource;
@@ -27,7 +28,7 @@ class CustomerController extends Controller
         $customers = $this->customerService->list($request->only([
             'search',
             'email_marketing_state',
-            'linked_to_shopify',
+            'segment_id',
             'per_page',
         ]));
 
@@ -68,6 +69,20 @@ class CustomerController extends Controller
             'message' => 'Customer updated successfully.',
             'data' => new CustomerResource($customer),
         ]);
+    }
+
+    public function addComment(StoreCustomerCommentRequest $request, Customer $customer): JsonResponse
+    {
+        $customer = $this->customerService->addComment(
+            $customer,
+            $request->validated('description'),
+            $request->user(),
+        );
+
+        return response()->json([
+            'message' => 'Comment added successfully.',
+            'data' => new CustomerResource($customer),
+        ], 201);
     }
 
     public function destroy(Customer $customer): JsonResponse

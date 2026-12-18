@@ -51,10 +51,10 @@ class DashboardService
         $placedBase = $this->scopedOrders($actor)
             ->where(function (Builder $query) use ($start, $end): void {
                 $query
-                    ->whereBetween('shopify_ordered_at', [$start, $end])
+                    ->whereBetween('ordered_at', [$start, $end])
                     ->orWhere(function (Builder $inner) use ($start, $end): void {
                         $inner
-                            ->whereNull('shopify_ordered_at')
+                            ->whereNull('ordered_at')
                             ->whereBetween('created_at', [$start, $end]);
                     });
             });
@@ -196,17 +196,17 @@ class DashboardService
         $rows = $this->scopedOrders($actor)
             ->where(function (Builder $query) use ($start, $end): void {
                 $query
-                    ->whereBetween('shopify_ordered_at', [$start, $end])
+                    ->whereBetween('ordered_at', [$start, $end])
                     ->orWhere(function (Builder $inner) use ($start, $end): void {
                         $inner
-                            ->whereNull('shopify_ordered_at')
+                            ->whereNull('ordered_at')
                             ->whereBetween('created_at', [$start, $end]);
                     });
             })
             ->selectRaw(
-                'DATE(COALESCE(shopify_ordered_at, created_at)) as day, COUNT(*) as orders, COALESCE(SUM(total_price), 0) as revenue'
+                'DATE(COALESCE(ordered_at, created_at)) as day, COUNT(*) as orders, COALESCE(SUM(total_price), 0) as revenue'
             )
-            ->groupBy(DB::raw('DATE(COALESCE(shopify_ordered_at, created_at))'))
+            ->groupBy(DB::raw('DATE(COALESCE(ordered_at, created_at))'))
             ->orderBy('day')
             ->get()
             ->keyBy('day');

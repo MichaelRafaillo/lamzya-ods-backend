@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Enums\CategoryStatus;
 use App\Enums\OrderShipmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Enums\VariantStatus;
-use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -54,15 +52,7 @@ class DashboardTest extends TestCase
             'is_active' => true,
         ]);
 
-        $category = Category::query()->create([
-            'name' => 'Goods',
-            'slug' => 'goods-dash',
-            'sort_order' => 0,
-            'status' => CategoryStatus::Active,
-        ]);
-
         $product = Product::query()->create([
-            'category_id' => $category->id,
             'name' => 'Dash Mug',
             'status' => ProductStatus::Active,
         ]);
@@ -95,8 +85,7 @@ class DashboardTest extends TestCase
         $order = $service->create([
             'customer_id' => $this->customer->id,
             'delivery_date' => $day,
-            'shopify_order_number' => '8801',
-            'shopify_ordered_at' => now()->toDateTimeString(),
+            'ordered_at' => now()->toDateTimeString(),
             'shipment_method' => OrderShipmentMethod::InHouse->value,
             'driver_user_id' => $this->driver->id,
             'items' => [

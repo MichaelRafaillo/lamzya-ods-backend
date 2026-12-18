@@ -28,12 +28,6 @@ class UpdateCustomerRequest extends FormRequest
         $customer = $this->route('customer');
 
         return [
-            'shopify_gid' => [
-                'nullable',
-                'string',
-                'max:255',
-                Rule::unique('customers', 'shopify_gid')->ignore($customer->id),
-            ],
             'first_name' => ['nullable', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => [
@@ -49,7 +43,6 @@ class UpdateCustomerRequest extends FormRequest
             'tags.*' => ['string', 'max:100'],
             'addresses' => ['nullable', 'array'],
             'addresses.*.id' => ['nullable', 'integer', Rule::exists('customer_addresses', 'id')->where('customer_id', $customer->id)],
-            'addresses.*.shopify_gid' => ['nullable', 'string', 'max:255'],
             'addresses.*.first_name' => ['nullable', 'string', 'max:255'],
             'addresses.*.last_name' => ['nullable', 'string', 'max:255'],
             'addresses.*.company' => ['nullable', 'string', 'max:255'],

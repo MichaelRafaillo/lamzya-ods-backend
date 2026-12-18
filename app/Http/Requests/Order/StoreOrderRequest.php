@@ -24,9 +24,7 @@ class StoreOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'shopify_gid' => ['nullable', 'string', 'max:255', 'unique:orders,shopify_gid'],
-            'shopify_order_number' => ['nullable', 'string', 'max:100'],
-            'shopify_ordered_at' => ['nullable', 'date'],
+            'ordered_at' => ['nullable', 'date'],
             'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
             'customer_snapshot' => ['nullable', 'array'],
             'customer_snapshot.first_name' => ['nullable', 'string', 'max:255'],
@@ -71,7 +69,6 @@ class StoreOrderRequest extends FormRequest
             'items' => ['required', 'array', 'min:1'],
             'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
-            'items.*.shopify_line_item_gid' => ['nullable', 'string', 'max:255'],
             'items.*.title' => ['nullable', 'string', 'max:255'],
             'items.*.variant_title' => ['nullable', 'string', 'max:255'],
             'items.*.sku' => ['nullable', 'string', 'max:255'],

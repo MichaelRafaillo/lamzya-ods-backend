@@ -69,16 +69,6 @@ class OrderQueryService
             $this->constrainAssignedFulfillment($query);
         }
 
-        if (array_key_exists('linked_to_shopify', $filters) && $filters['linked_to_shopify'] !== null && $filters['linked_to_shopify'] !== '') {
-            $linked = filter_var($filters['linked_to_shopify'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-
-            if ($linked === true) {
-                $query->whereNotNull('shopify_gid');
-            } elseif ($linked === false) {
-                $query->whereNull('shopify_gid');
-            }
-        }
-
         if (! empty($filters['search'])) {
             $search = trim((string) $filters['search']);
             $like = '%'.$search.'%';
@@ -86,8 +76,6 @@ class OrderQueryService
             $query->where(function (Builder $builder) use ($search, $like): void {
                 $builder
                     ->where('name', 'like', $like)
-                    ->orWhere('shopify_order_number', 'like', $like)
-                    ->orWhere('shopify_gid', 'like', $like)
                     ->orWhere('bosta_tracking_number', 'like', $like)
                     ->orWhere('bosta_delivery_id', 'like', $like);
 

@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Customers;
 
+use App\Jobs\ReconcileCustomerSegmentsJob;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
+use App\Models\Order;
+use App\Models\User;
 use App\Services\Admin\AppLogService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CustomerService
 {
@@ -21,7 +25,7 @@ class CustomerService
      * @param  array{
      *     search?: string,
      *     email_marketing_state?: string,
-     *     linked_to_shopify?: string|bool,
+     *     segment_id?: int|string,
      *     per_page?: int
      * }  $filters
      */
@@ -38,8 +42,7 @@ class CustomerService
                     ->where('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('shopify_gid', 'like', "%{$search}%");
+                    ->orWhere('phone', 'like', "%{$search}%");
 
                 if (str_contains($search, ' ') === false) {
                     $builder->orWhereJsonContains('tags', $search);
@@ -51,14 +54,13 @@ class CustomerService
             $query->where('email_marketing_state', $filters['email_marketing_state']);
         }
 
-        if (array_key_exists('linked_to_shopify', $filters) && $filters['linked_to_shopify'] !== null && $filters['linked_to_shopify'] !== '') {
-            $linked = filter_var($filters['linked_to_shopify'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-
-            if ($linked === true) {
-                $query->whereNotNull('shopify_gid');
-            } elseif ($linked === false) {
-                $query->whereNull('shopify_gid');
-            }
+        if (! empty($filters['segment_id'])) {
+            $segmentId = (int) $filters['segment_id'];
+            $query->whereIn('customers.id', function ($sub) use ($segmentId): void {
+                $sub->select('customer_id')
+                    ->from('customer_segment_customer')
+                    ->where('customer_segment_id', $segmentId);
+            });
         }
 
         $perPage = (int) ($filters['per_page'] ?? 15);
@@ -85,7 +87,44 @@ class CustomerService
 
     public function loadFull(Customer $customer): Customer
     {
-        return $customer->load(['addresses', 'defaultAddress']);
+        $customer->load([
+            'addresses',
+            'defaultAddress',
+            'visibleAppLogs.creator',
+        ])->loadCount('orders');
+
+        $customer->setAttribute(
+            'amount_spent',
+            round((float) Order::query()->where('customer_id', $customer->id)->sum('total_price'), 2),
+        );
+
+        $lastOrder = Order::query()
+            ->where('customer_id', $customer->id)
+            ->with([
+                'items.variant.product.images',
+                'items.variant.images',
+                'driver',
+            ])
+            ->latest('id')
+            ->first();
+
+        $customer->setRelation('lastOrder', $lastOrder);
+
+        return $customer;
+    }
+
+    public function addComment(Customer $customer, string $description, User $actor): Customer
+    {
+        $description = trim($description);
+        if ($description === '') {
+            throw ValidationException::withMessages([
+                'description' => ['Comment cannot be empty.'],
+            ]);
+        }
+
+        $this->appLogs->comment($customer, $description, $actor);
+
+        return $this->loadFull($customer->refresh());
     }
 
     /**
@@ -100,7 +139,10 @@ class CustomerService
 
             $this->appLogs->info($customer, 'Customer created', $customer->display_name);
 
-            return $this->loadFull($customer->refresh());
+            $created = $this->loadFull($customer->refresh());
+            ReconcileCustomerSegmentsJob::dispatch();
+
+            return $created;
         });
     }
 
@@ -118,7 +160,10 @@ class CustomerService
 
             $this->appLogs->info($customer, 'Customer updated', $customer->display_name);
 
-            return $this->loadFull($customer->refresh());
+            $updated = $this->loadFull($customer->refresh());
+            ReconcileCustomerSegmentsJob::dispatch();
+
+            return $updated;
         });
     }
 
@@ -139,7 +184,6 @@ class CustomerService
     private function customerAttributes(array $data): array
     {
         $attributes = Arr::only($data, [
-            'shopify_gid',
             'first_name',
             'last_name',
             'email',
@@ -148,10 +192,6 @@ class CustomerService
             'image_url',
             'tags',
         ]);
-
-        if (array_key_exists('shopify_gid', $attributes) && $attributes['shopify_gid'] === '') {
-            $attributes['shopify_gid'] = null;
-        }
 
         if (array_key_exists('email', $attributes) && $attributes['email'] === '') {
             $attributes['email'] = null;
@@ -194,7 +234,6 @@ class CustomerService
             }
 
             $payload = Arr::only($addressData, [
-                'shopify_gid',
                 'first_name',
                 'last_name',
                 'company',
@@ -208,10 +247,6 @@ class CustomerService
                 'country',
                 'phone_number',
             ]);
-
-            if (($payload['shopify_gid'] ?? '') === '') {
-                $payload['shopify_gid'] = null;
-            }
 
             if (filled($payload['territory_code'] ?? null)) {
                 $payload['territory_code'] = strtoupper((string) $payload['territory_code']);

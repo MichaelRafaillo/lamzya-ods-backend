@@ -53,7 +53,7 @@ class OrderFulfillmentValidator
         if ($payment?->marksPaidByDefault()) {
             if ($explicitIsPaid === false) {
                 throw ValidationException::withMessages([
-                    'is_paid' => ['Shopify prepaid orders are always marked as paid.'],
+                    'is_paid' => ['Prepaid orders are always marked as paid.'],
                 ]);
             }
             $attributes['is_paid'] = true;

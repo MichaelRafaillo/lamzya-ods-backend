@@ -13,7 +13,7 @@ abstract class ProductPayloadRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        foreach (['options', 'variants', 'remove_image_ids'] as $field) {
+        foreach (['options', 'variants', 'remove_image_ids', 'collection_ids'] as $field) {
             if ($this->has($field) && is_string($this->input($field))) {
                 $decoded = json_decode($this->input($field), true);
                 if (is_array($decoded)) {
@@ -29,7 +29,8 @@ abstract class ProductPayloadRequest extends FormRequest
     protected function productRules(?int $productId = null): array
     {
         return [
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'collection_ids' => ['sometimes', 'array'],
+            'collection_ids.*' => ['integer', 'exists:collections,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => [
                 'nullable',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\Storefront;
 
 use App\Http\Resources\ProductOptionResource;
+use App\Http\Resources\Storefront\Concerns\HasPrimaryCollection;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -14,6 +15,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class StorefrontProductDetailResource extends JsonResource
 {
+    use HasPrimaryCollection;
     /**
      * @return array<string, mixed>
      */
@@ -35,11 +37,15 @@ class StorefrontProductDetailResource extends JsonResource
             ],
             'published_at' => $this->published_at?->toIso8601String(),
             'in_stock' => $totalAvailable > 0,
-            'category' => $this->relationLoaded('category') && $this->category ? [
-                'id' => $this->category->id,
-                'name' => $this->category->name,
-                'slug' => $this->category->slug,
-            ] : null,
+            'collection' => $this->primaryCollectionSummary(),
+            'collections' => $this->relationLoaded('collections')
+                ? $this->collections->map(static fn ($collection): array => [
+                    'id' => $collection->id,
+                    'name' => $collection->name,
+                    'slug' => $collection->slug,
+                ])->values()->all()
+                : [],
+            'category' => $this->primaryCollectionSummary(),
             'images' => $this->relationLoaded('images')
                 ? $this->images->map(static fn ($image): array => [
                     'id' => $image->id,

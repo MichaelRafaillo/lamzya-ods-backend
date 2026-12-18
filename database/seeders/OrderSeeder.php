@@ -83,9 +83,7 @@ class OrderSeeder extends Seeder
 
             $order = $service->create([
                 'customer_id' => $customer->id,
-                'shopify_gid' => 'gid://shopify/Order/'.(5_000_000 + $i),
-                'shopify_order_number' => (string) (2001 + $i),
-                'shopify_ordered_at' => $orderedAt->toDateTimeString(),
+                'ordered_at' => $orderedAt->toDateTimeString(),
                 'total_shipping' => $shipping,
                 'total_discounts' => $i % 7 === 0 ? 25 : 0,
                 'note' => 'Seeded new order for cycle testing ('.($i + 1).'/'.self::ORDER_COUNT.')',
@@ -107,7 +105,7 @@ class OrderSeeder extends Seeder
                 ],
             ], $actor);
 
-            // Align created_at with Shopify order time so lists/trends feel realistic.
+            // Align created_at with ordered_at so lists/trends feel realistic.
             DB::table('orders')->where('id', $order->id)->update([
                 'created_at' => $orderedAt,
                 'updated_at' => $orderedAt,

@@ -50,6 +50,8 @@ class PlaceOrderRequest extends FormRequest
             'payment_method' => ['sometimes', 'string', 'in:cod,cash_on_delivery,cash,instapay'],
             'discount_code' => ['nullable', 'string', 'max:64'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'analytics_visitor_id' => ['nullable', 'uuid'],
+            'analytics_session_id' => ['nullable', 'uuid'],
         ];
     }
 }

@@ -8,9 +8,12 @@ use App\Enums\CmsPageStatus;
 use App\Models\CmsPage;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreCmsPageRequest extends FormRequest
 {
+    use ValidatesCmsSections;
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', CmsPage::class) ?? false;
@@ -31,5 +34,10 @@ class StoreCmsPageRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(CmsPageStatus::class)],
             'published_at' => ['nullable', 'date'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $v) => $this->validateCmsSections($v));
     }
 }

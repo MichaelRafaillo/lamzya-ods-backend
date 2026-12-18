@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Enums\CategoryStatus;
 use App\Enums\DiscountType;
 use App\Enums\InventoryTransactionType;
 use App\Enums\OrderPaymentMethod;
@@ -15,7 +14,6 @@ use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Enums\VariantStatus;
 use App\Jobs\SendOrderConfirmationJob;
-use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Discount;
 use App\Models\Inventory;
@@ -48,14 +46,7 @@ class PhaseThreeCartAuthCheckoutTest extends TestCase
     {
         parent::setUp();
 
-        $category = Category::query()->create([
-            'name' => 'Tableware',
-            'slug' => 'tableware',
-            'status' => CategoryStatus::Active,
-        ]);
-
         $mugProduct = Product::query()->create([
-            'category_id' => $category->id,
             'name' => 'Ceramic Mug',
             'slug' => 'ceramic-mug',
             'status' => ProductStatus::Active,
@@ -72,7 +63,6 @@ class PhaseThreeCartAuthCheckoutTest extends TestCase
         ]);
 
         $plateProduct = Product::query()->create([
-            'category_id' => $category->id,
             'name' => 'Stoneware Plate',
             'slug' => 'stoneware-plate',
             'status' => ProductStatus::Active,

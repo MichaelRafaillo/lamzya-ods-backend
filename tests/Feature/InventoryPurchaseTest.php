@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Enums\CategoryStatus;
 use App\Enums\InventoryTransactionType;
 use App\Enums\InventoryTransferStatus;
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Enums\VariantStatus;
-use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\InventoryStock;
 use App\Models\InventoryTransaction;
@@ -42,15 +40,7 @@ class InventoryPurchaseTest extends TestCase
             'is_active' => true,
         ]);
 
-        $category = Category::query()->create([
-            'name' => 'Goods',
-            'slug' => 'goods',
-            'sort_order' => 0,
-            'status' => CategoryStatus::Active,
-        ]);
-
         $product = Product::query()->create([
-            'category_id' => $category->id,
             'name' => 'Mug',
             'status' => ProductStatus::Active,
         ]);

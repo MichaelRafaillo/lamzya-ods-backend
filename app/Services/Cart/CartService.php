@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Cart;
 
-use App\Enums\CategoryStatus;
 use App\Enums\ProductStatus;
 use App\Enums\VariantStatus;
 use App\Models\Cart;
@@ -175,11 +174,20 @@ class CartService
             ]);
         }
 
-        $presented = $this->present($cart);
-        $evaluated = $this->discountService->evaluate($code, (float) $presented['subtotal']);
+        $resolved = $this->discountService->resolveForCart($cart, 0.0, $code);
+        $codeDiscount = collect($resolved['discounts'])->first(
+            static fn ($discount) => $discount->code !== null
+                && strtoupper((string) $discount->code) === strtoupper(trim($code)),
+        );
+
+        if (! $codeDiscount || $resolved['discount_error'] !== null) {
+            throw ValidationException::withMessages([
+                'discount_code' => [$resolved['discount_error'] ?? 'Invalid or inactive discount code.'],
+            ]);
+        }
 
         $cart->update([
-            'discount_code' => $evaluated['discount']->code,
+            'discount_code' => $codeDiscount->code,
         ]);
 
         return $cart->refresh()->load(['items.variant.product.images', 'items.variant.images']);
@@ -280,13 +288,15 @@ class CartService
                 'subtotal' => '0.00',
                 'discount_code' => null,
                 'discount_amount' => '0.00',
+                'shipping_discount' => '0.00',
+                'applied_discounts' => [],
                 'discount_error' => null,
                 'total_before_shipping' => '0.00',
                 'all_items_in_stock' => true,
             ];
         }
 
-        $cart->loadMissing(['items.variant.product.images', 'items.variant.product.category', 'items.variant.images']);
+        $cart->loadMissing(['items.variant.product.images', 'items.variant.images', 'items.variant.product.collections']);
 
         $variantIds = $cart->items->pluck('variant_id')->unique()->values()->all();
         $availableByVariant = $this->storefrontAvailableMap($variantIds);
@@ -303,8 +313,7 @@ class CartService
             $isSellable = $variant !== null
                 && $product !== null
                 && $variant->status === VariantStatus::Active
-                && $product->status === ProductStatus::Active
-                && $product->category?->status === CategoryStatus::Active;
+                && $product->status === ProductStatus::Active;
 
             $available = $isSellable ? ($availableByVariant[$item->variant_id] ?? 0) : 0;
             $inStock = $isSellable && $available >= $item->quantity;
@@ -343,19 +352,17 @@ class CartService
         }
 
         $subtotal = round($subtotal, 2);
-        $discountAmount = 0.0;
-        $discountError = null;
+        $resolved = $subtotal > 0 || filled($cart->discount_code)
+            ? $this->discountService->resolveForCart($cart)
+            : [
+                'merchandise_discount' => 0.0,
+                'shipping_discount' => 0.0,
+                'applied' => [],
+                'discount_error' => null,
+            ];
 
-        if (filled($cart->discount_code) && $subtotal > 0) {
-            try {
-                $evaluated = $this->discountService->evaluate((string) $cart->discount_code, $subtotal);
-                $discountAmount = $evaluated['amount'];
-            } catch (ValidationException $e) {
-                $messages = $e->errors()['discount_code'] ?? ['Discount code is no longer valid.'];
-                $discountError = $messages[0] ?? 'Discount code is no longer valid.';
-            }
-        }
-
+        $discountAmount = (float) $resolved['merchandise_discount'];
+        $discountError = $resolved['discount_error'];
         $totalBeforeShipping = round(max(0.0, $subtotal - $discountAmount), 2);
 
         return [
@@ -365,6 +372,8 @@ class CartService
             'subtotal' => number_format($subtotal, 2, '.', ''),
             'discount_code' => $cart->discount_code,
             'discount_amount' => number_format($discountAmount, 2, '.', ''),
+            'shipping_discount' => number_format((float) $resolved['shipping_discount'], 2, '.', ''),
+            'applied_discounts' => $resolved['applied'],
             'discount_error' => $discountError,
             'total_before_shipping' => number_format($totalBeforeShipping, 2, '.', ''),
             'all_items_in_stock' => $allInStock,
@@ -406,7 +415,7 @@ class CartService
     private function assertSellableVariant(int $variantId): ProductVariant
     {
         $variant = ProductVariant::query()
-            ->with('product.category')
+            ->with('product')
             ->find($variantId);
 
         if (
@@ -414,7 +423,6 @@ class CartService
             || $variant->status !== VariantStatus::Active
             || ! $variant->product
             || $variant->product->status !== ProductStatus::Active
-            || $variant->product->category?->status !== CategoryStatus::Active
         ) {
             throw ValidationException::withMessages([
                 'variant_id' => ['Selected product variant is not available for purchase.'],

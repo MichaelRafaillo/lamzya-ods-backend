@@ -22,7 +22,6 @@ class OrderItemResource extends JsonResource
             'order_id' => $this->order_id,
             'product_id' => $this->product_id,
             'variant_id' => $this->variant_id,
-            'shopify_line_item_gid' => $this->shopify_line_item_gid,
             'title' => $this->title,
             'variant_title' => $this->variant_title,
             'sku' => $this->sku,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Checkout;
 
-use App\Enums\CategoryStatus;
 use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderShipmentMethod;
 use App\Enums\OrderStatus;
@@ -17,6 +16,7 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Order;
 use App\Models\ShippingRate;
+use App\Services\Analytics\AnalyticsIngestionService;
 use App\Services\Cart\CartService;
 use App\Services\Orders\OrderInventoryService;
 use App\Services\Orders\OrderLifecycleService;
@@ -34,6 +34,8 @@ class CheckoutService
         private readonly OrderService $orderService,
         private readonly OrderInventoryService $orderInventory,
         private readonly OrderLifecycleService $lifecycleService,
+        private readonly AnalyticsIngestionService $analyticsIngestion,
+        private readonly AbandonedCheckoutService $abandonedCheckouts,
     ) {}
 
     /**
@@ -63,24 +65,6 @@ class CheckoutService
             ? trim($discountCode)
             : (string) ($cart->discount_code ?? '');
 
-        $discountAmount = 0.0;
-        $appliedDiscountCode = null;
-        $discountError = null;
-
-        if ($effectiveDiscountCode !== '') {
-            try {
-                $evaluated = $this->discountService->evaluate($effectiveDiscountCode, $subtotal);
-                $discountAmount = $evaluated['amount'];
-                $appliedDiscountCode = $evaluated['discount']->code;
-            } catch (ValidationException $e) {
-                if ($discountCode !== null) {
-                    throw $e;
-                }
-                $messages = $e->errors()['discount_code'] ?? ['Discount code is no longer valid.'];
-                $discountError = $messages[0] ?? 'Discount code is no longer valid.';
-            }
-        }
-
         $territory = (string) ($shippingAddress['territory_code'] ?? 'EG');
         $zone = isset($shippingAddress['zone_code']) ? (string) $shippingAddress['zone_code'] : null;
 
@@ -105,10 +89,33 @@ class CheckoutService
         }
 
         $shippingFee = $selectedEntry ? (float) $selectedEntry['effective_price'] : 0.0;
-        $totalPrice = round(max(0.0, $subtotal - $discountAmount) + $shippingFee, 2);
+
+        $resolved = $this->discountService->resolveForCart(
+            $cart,
+            $shippingFee,
+            $effectiveDiscountCode !== '' ? $effectiveDiscountCode : null,
+            customer: $customer,
+        );
+
+        if ($discountCode !== null && $resolved['discount_error'] !== null) {
+            throw ValidationException::withMessages([
+                'discount_code' => [$resolved['discount_error']],
+            ]);
+        }
+
+        $discountAmount = (float) $resolved['merchandise_discount'];
+        $shippingDiscount = (float) $resolved['shipping_discount'];
+        $payableShipping = round(max(0.0, $shippingFee - $shippingDiscount), 2);
+        $appliedDiscountCode = collect($resolved['applied'])
+            ->first(static fn (array $row): bool => filled($row['code'] ?? null))['code'] ?? null;
+        $discountError = $resolved['discount_error'];
+        $totalPrice = round(max(0.0, $subtotal - $discountAmount) + $payableShipping, 2);
 
         return [
-            'cart' => $presented,
+            'cart' => array_merge($presented, [
+                'applied_discounts' => $resolved['applied'],
+                'shipping_discount' => number_format($shippingDiscount, 2, '.', ''),
+            ]),
             'shipping_rates' => array_map(
                 static fn (array $entry): array => self::formatRateOption($entry['rate'], $entry['effective_price'], $entry['is_free']),
                 $eligibleRates,
@@ -120,8 +127,11 @@ class CheckoutService
                 'subtotal' => number_format($subtotal, 2, '.', ''),
                 'discount_code' => $appliedDiscountCode,
                 'discount_amount' => number_format($discountAmount, 2, '.', ''),
+                'shipping_discount' => number_format($shippingDiscount, 2, '.', ''),
+                'applied_discounts' => $resolved['applied'],
                 'discount_error' => $discountError,
-                'shipping' => number_format($shippingFee, 2, '.', ''),
+                'shipping' => number_format($payableShipping, 2, '.', ''),
+                'shipping_before_discount' => number_format($shippingFee, 2, '.', ''),
                 'tax' => '0.00',
                 'total' => number_format($totalPrice, 2, '.', ''),
             ],
@@ -161,7 +171,7 @@ class CheckoutService
                 ]);
             }
 
-            $cart->loadMissing(['items.variant.product.category']);
+            $cart->loadMissing(['items.variant.product']);
 
             $lineDrafts = [];
             $variantQuantities = [];
@@ -176,7 +186,6 @@ class CheckoutService
                     || $variant->status !== VariantStatus::Active
                     || ! $product
                     || $product->status !== ProductStatus::Active
-                    || $product->category?->status !== CategoryStatus::Active
                 ) {
                     throw ValidationException::withMessages([
                         'cart' => ['One or more items in your cart are no longer available.'],
@@ -208,17 +217,6 @@ class CheckoutService
                 ? trim((string) $payload['discount_code'])
                 : trim((string) ($cart->discount_code ?? ''));
 
-            $discountAmount = 0.0;
-            $appliedDiscountCode = null;
-
-            if ($rawDiscountCode !== '') {
-                $evaluated = $this->discountService->evaluate($rawDiscountCode, $subtotal, lockForUpdate: true);
-                $discount = $evaluated['discount'];
-                $discountAmount = $evaluated['amount'];
-                $appliedDiscountCode = $discount->code;
-                $discount->increment('used_count');
-            }
-
             $shippingAddress = $this->resolveShippingAddress($customer, $payload);
             $territory = (string) ($shippingAddress['territory_code'] ?? 'EG');
             $zone = isset($shippingAddress['zone_code']) ? (string) $shippingAddress['zone_code'] : null;
@@ -244,16 +242,42 @@ class CheckoutService
             $shippingRate = $selectedRateEntry['rate'];
             $shippingFee = (float) $selectedRateEntry['effective_price'];
 
+            $resolvedCustomer = $this->resolveOrCreateCustomer($customer, $payload, $shippingAddress);
+
+            $resolved = $this->discountService->resolveForLineDrafts(
+                array_map(static function (array $draft, int $index): array {
+                    return array_merge($draft, ['key' => (string) $index]);
+                }, $lineDrafts, array_keys($lineDrafts)),
+                $shippingFee,
+                $rawDiscountCode !== '' ? $rawDiscountCode : null,
+                lockForUpdate: true,
+                customer: $resolvedCustomer,
+            );
+
+            if ($rawDiscountCode !== '' && $resolved['discount_error'] !== null) {
+                throw ValidationException::withMessages([
+                    'discount_code' => [$resolved['discount_error']],
+                ]);
+            }
+
+            $discountAmount = (float) $resolved['merchandise_discount'];
+            $shippingDiscount = (float) $resolved['shipping_discount'];
+            $payableShipping = round(max(0.0, $shippingFee - $shippingDiscount), 2);
+            $appliedDiscountCode = collect($resolved['applied'])
+                ->first(static fn (array $row): bool => filled($row['code'] ?? null))['code'] ?? null;
+
+            foreach ($resolved['discounts'] as $appliedDiscount) {
+                $appliedDiscount->increment('used_count');
+            }
+
             $resolvedPaymentMethod = $this->resolveOrderPaymentMethod(
                 (string) ($payload['payment_method'] ?? 'cod'),
                 $shippingRate->shipment_method,
             );
 
-            $resolvedCustomer = $this->resolveOrCreateCustomer($customer, $payload, $shippingAddress);
-
             $warehouse = $this->orderInventory->selectStorefrontInventory($variantQuantities);
             $orderNumber = $this->orderService->nextNumber();
-            $totalPrice = round(max(0.0, $subtotal - $discountAmount) + $shippingFee, 2);
+            $totalPrice = round(max(0.0, $subtotal - $discountAmount) + $payableShipping, 2);
 
             $order = Order::query()->create([
                 'number' => $orderNumber,
@@ -267,11 +291,11 @@ class CheckoutService
                     'display_name' => $resolvedCustomer->display_name,
                 ],
                 'shipping_address_snapshot' => $this->orderService->normalizeAddressSnapshot($shippingAddress),
-                'shipping_rate_snapshot' => self::formatRateOption($shippingRate, $shippingFee, $shippingFee <= 0.0),
+                'shipping_rate_snapshot' => self::formatRateOption($shippingRate, $payableShipping, $payableShipping <= 0.0),
                 'subtotal_price' => $subtotal,
                 'total_discounts' => $discountAmount,
                 'discount_code' => $appliedDiscountCode,
-                'total_shipping' => $shippingFee,
+                'total_shipping' => $payableShipping,
                 'total_tax' => 0.0,
                 'total_price' => $totalPrice,
                 'status' => OrderStatus::New->value,
@@ -283,12 +307,11 @@ class CheckoutService
                 'note' => filled($payload['note'] ?? null) ? trim((string) $payload['note']) : null,
                 'inventory_id' => $warehouse->id,
                 'guest_token' => Str::random(48),
+                'ordered_at' => now(),
             ]);
 
-            $allocatedDiscounts = $this->allocateLineDiscounts($lineDrafts, $subtotal, $discountAmount);
-
             foreach ($lineDrafts as $index => $draft) {
-                $lineDiscount = $allocatedDiscounts[$index] ?? 0.0;
+                $lineDiscount = (float) ($resolved['line_allocations'][(string) $index] ?? 0.0);
                 $lineTotal = round(max(0.0, $draft['gross_line'] - $lineDiscount), 2);
 
                 $order->items()->create([
@@ -306,11 +329,22 @@ class CheckoutService
 
             $this->orderInventory->reserveForOrder($order);
             $this->lifecycleService->recordStatusLog($order, null, OrderStatus::New, null, 'Placed via storefront checkout');
+            $this->abandonedCheckouts->markRecovered($cart, $order);
             $this->cartService->clear($cart);
 
             SendOrderConfirmationJob::dispatch($order->id);
+            \App\Jobs\ReconcileCustomerSegmentsJob::dispatch();
 
-            return $order->refresh()->load(['items.variant.product', 'customer']);
+            $refreshed = $order->refresh()->load(['items.variant.product', 'customer']);
+
+            $this->analyticsIngestion->recordPurchase(
+                $refreshed,
+                isset($payload['analytics_visitor_id']) ? (string) $payload['analytics_visitor_id'] : null,
+                isset($payload['analytics_session_id']) ? (string) $payload['analytics_session_id'] : null,
+                $cartToken,
+            );
+
+            return $refreshed;
         });
     }
 

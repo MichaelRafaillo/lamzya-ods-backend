@@ -27,8 +27,23 @@ class ProductResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
-            'category_id' => $this->category_id,
-            'category_name' => $this->whenLoaded('category', fn () => $this->category?->name),
+            'collection_ids' => $this->whenLoaded(
+                'collections',
+                fn () => $this->collections->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            ),
+            'collections' => $this->whenLoaded(
+                'collections',
+                fn () => $this->collections->map(fn ($collection) => [
+                    'id' => $collection->id,
+                    'name' => $collection->name,
+                    'slug' => $collection->slug,
+                    'type' => $collection->type?->value,
+                ])->values()->all(),
+            ),
+            'collection_name' => $this->whenLoaded(
+                'collections',
+                fn () => $this->collections->pluck('name')->filter()->implode(', '),
+            ),
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
             'meta_title' => $this->meta_title,

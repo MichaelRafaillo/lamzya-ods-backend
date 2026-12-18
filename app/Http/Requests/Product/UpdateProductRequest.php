@@ -22,7 +22,7 @@ class UpdateProductRequest extends ProductPayloadRequest
     {
         $rules = $this->productRules($this->route('product')?->id);
 
-        $rules['category_id'] = ['sometimes', 'required', 'integer', 'exists:categories,id'];
+        $rules['collection_ids'] = ['sometimes', 'array'];
         $rules['name'] = ['sometimes', 'required', 'string', 'max:255'];
 
         $variants = $this->input('variants', []);

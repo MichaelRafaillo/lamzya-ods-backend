@@ -23,9 +23,7 @@ class OrderFactory extends Factory
         return [
             'number' => $number,
             'name' => '#'.$number,
-            'shopify_gid' => null,
-            'shopify_order_number' => null,
-            'shopify_ordered_at' => null,
+            'ordered_at' => null,
             'customer_id' => null,
             'customer_snapshot' => [
                 'first_name' => fake()->firstName(),
@@ -59,12 +57,10 @@ class OrderFactory extends Factory
         ];
     }
 
-    public function linkedToShopify(): static
+    public function withOrderedAt(?\DateTimeInterface $at = null): static
     {
         return $this->state(fn (array $attributes) => [
-            'shopify_gid' => 'gid://shopify/Order/'.fake()->unique()->numerify('########'),
-            'shopify_order_number' => (string) fake()->numberBetween(1001, 9999),
-            'shopify_ordered_at' => fake()->dateTimeBetween('-30 days', 'now'),
+            'ordered_at' => $at ?? fake()->dateTimeBetween('-30 days', 'now'),
         ]);
     }
 }

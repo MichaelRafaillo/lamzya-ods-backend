@@ -11,7 +11,7 @@ use App\Services\Admin\AppLogService;
 use App\Services\Admin\AuthService;
 use App\Services\Admin\DashboardService;
 use App\Services\Admin\UserService;
-use App\Services\Catalog\CategoryService;
+use App\Services\Catalog\CollectionService;
 use App\Services\Catalog\ProductService;
 use App\Services\Customers\CustomerService;
 use App\Services\Inventory\InventoryPurchaseService;
@@ -76,15 +76,16 @@ class PhaseOneArchitectureTest extends TestCase
         $this->assertSame($legacyRoles, $v1Roles);
         $this->assertNotEmpty($v1Roles);
 
-        // Creating a category via v1/admin is immediately visible via legacy /api
-        $created = $this->postJson('/api/v1/admin/categories', [
+        // Creating a collection via v1/admin is immediately visible via legacy /api
+        $created = $this->postJson('/api/v1/admin/collections', [
             'name' => 'Home Fragrance',
             'status' => 'active',
+            'type' => 'manual',
         ])->assertCreated();
 
-        $categoryId = $created->json('data.id');
+        $collectionId = $created->json('data.id');
 
-        $this->getJson("/api/categories/{$categoryId}")
+        $this->getJson("/api/collections/{$collectionId}")
             ->assertOk()
             ->assertJsonPath('data.name', 'Home Fragrance');
     }
@@ -133,7 +134,7 @@ class PhaseOneArchitectureTest extends TestCase
     {
         $serviceClasses = [
             ProductService::class,
-            CategoryService::class,
+            CollectionService::class,
             InventoryService::class,
             InventoryStockService::class,
             InventoryTransactionService::class,

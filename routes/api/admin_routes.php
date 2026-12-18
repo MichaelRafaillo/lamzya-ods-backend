@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\AbandonedCheckoutController;
+use App\Http\Controllers\Api\AiAuditLogController;
+use App\Http\Controllers\Api\AiConversationController;
+use App\Http\Controllers\Api\AiSettingController;
+use App\Http\Controllers\Api\AiUsageController;
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CollectionController;
 use App\Http\Controllers\Api\CmsBannerController;
+use App\Http\Controllers\Api\CmsMediaController;
 use App\Http\Controllers\Api\CmsPageController;
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\CustomerSegmentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DiscountController;
 use App\Http\Controllers\Api\InventoryController;
@@ -35,10 +43,13 @@ Route::prefix('auth')->as('auth.')->group(function (): void {
 Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(function (): void {
     Route::get('/roles', [UserController::class, 'roles'])->name('roles.index');
 
-    Route::get('categories/options', [CategoryController::class, 'options'])->name('categories.options');
-    Route::apiResource('categories', CategoryController::class);
-    Route::post('categories/{category}', [CategoryController::class, 'updateViaPost'])->name('categories.update-via-post');
+    Route::get('collections/options', [CollectionController::class, 'options'])->name('collections.options');
+    Route::post('collections/preview-count', [CollectionController::class, 'previewCount'])->name('collections.preview-count');
+    Route::apiResource('collections', CollectionController::class);
+    Route::post('collections/{collection}', [CollectionController::class, 'updateViaPost'])->name('collections.update-via-post');
 
+    Route::get('cms-section-types', [CmsPageController::class, 'sectionTypes'])->name('cms-section-types.index');
+    Route::post('cms-media', [CmsMediaController::class, 'store'])->name('cms-media.store');
     Route::apiResource('cms-pages', CmsPageController::class);
     Route::apiResource('cms-banners', CmsBannerController::class);
     Route::post('cms-banners/{cms_banner}', [CmsBannerController::class, 'updateViaPost'])->name('cms-banners.update-via-post');
@@ -47,9 +58,24 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(functi
     Route::apiResource('discounts', DiscountController::class);
 
     Route::get('customers/options', [CustomerController::class, 'options'])->name('customers.options');
+    Route::post('customers/{customer}/comments', [CustomerController::class, 'addComment'])
+        ->name('customers.comments.store');
     Route::apiResource('customers', CustomerController::class);
 
+    Route::get('customer-segments/options', [CustomerSegmentController::class, 'options'])
+        ->name('customer-segments.options');
+    Route::post('customer-segments/preview', [CustomerSegmentController::class, 'preview'])
+        ->name('customer-segments.preview');
+    Route::post('customer-segments/{customer_segment}/duplicate', [CustomerSegmentController::class, 'duplicate'])
+        ->name('customer-segments.duplicate');
+    Route::post('customer-segments/{customer_segment}/sync', [CustomerSegmentController::class, 'sync'])
+        ->name('customer-segments.sync');
+    Route::apiResource('customer-segments', CustomerSegmentController::class);
+
     Route::get('dashboard/daily', [DashboardController::class, 'daily'])->name('dashboard.daily');
+    Route::get('analytics/overview', [AnalyticsController::class, 'overview'])->name('analytics.overview');
+    Route::get('analytics/reports', [AnalyticsController::class, 'reports'])->name('analytics.reports.index');
+    Route::get('analytics/reports/{report}', [AnalyticsController::class, 'report'])->name('analytics.reports.show');
 
     Route::get('orders/assignment-stats', [OrderController::class, 'assignmentStats'])->name('orders.assignment-stats');
     Route::post('orders/bulk-status', [OrderController::class, 'bulkTransitionStatus'])->name('orders.bulk-status');
@@ -57,6 +83,17 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(functi
     Route::post('orders/{order}/comments', [OrderController::class, 'addComment'])->name('orders.comments.store');
     Route::put('orders/{order}/feedback', [OrderController::class, 'updateFeedback'])->name('orders.feedback.update');
     Route::apiResource('orders', OrderController::class);
+
+    Route::get('abandoned-checkouts', [AbandonedCheckoutController::class, 'index'])->name('abandoned-checkouts.index');
+    Route::get('abandoned-checkouts/{abandoned_checkout}', [AbandonedCheckoutController::class, 'show'])
+        ->whereNumber('abandoned_checkout')
+        ->name('abandoned-checkouts.show');
+    Route::put('abandoned-checkouts/{abandoned_checkout}/note', [AbandonedCheckoutController::class, 'updateNote'])
+        ->whereNumber('abandoned_checkout')
+        ->name('abandoned-checkouts.note');
+    Route::post('abandoned-checkouts/{abandoned_checkout}/send-recovery', [AbandonedCheckoutController::class, 'sendRecovery'])
+        ->whereNumber('abandoned_checkout')
+        ->name('abandoned-checkouts.send-recovery');
 
     Route::get('inventories/options', [InventoryController::class, 'options'])->name('inventories.options');
     Route::get('inventories/{inventory}/stock', [InventoryStockController::class, 'index'])->name('inventories.stock.index');
@@ -82,4 +119,27 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(functi
     Route::apiResource('users', UserController::class);
     // POST supports multipart avatar uploads (PHP does not populate files on PUT).
     Route::post('users/{user}', [UserController::class, 'update'])->name('users.update-via-post');
+
+    Route::get('ai/status', [AiSettingController::class, 'status'])->name('ai.status');
+    Route::get('ai/settings', [AiSettingController::class, 'show'])->name('ai.settings.show');
+    Route::put('ai/settings', [AiSettingController::class, 'update'])->name('ai.settings.update');
+    Route::post('ai/settings/test', [AiSettingController::class, 'test'])->name('ai.settings.test');
+    Route::get('ai/audit-logs', [AiAuditLogController::class, 'index'])->name('ai.audit-logs.index');
+    Route::get('ai/usage', [AiUsageController::class, 'overview'])->name('ai.usage.overview');
+
+    Route::get('ai/conversations', [AiConversationController::class, 'index'])->name('ai.conversations.index');
+    Route::post('ai/conversations', [AiConversationController::class, 'store'])->name('ai.conversations.store');
+    Route::get('ai/conversations/{ai_conversation}', [AiConversationController::class, 'show'])
+        ->whereNumber('ai_conversation')
+        ->name('ai.conversations.show');
+    Route::get('ai/conversations/{ai_conversation}/messages', [AiConversationController::class, 'messages'])
+        ->whereNumber('ai_conversation')
+        ->name('ai.conversations.messages.index');
+    Route::delete('ai/conversations/{ai_conversation}', [AiConversationController::class, 'destroy'])
+        ->whereNumber('ai_conversation')
+        ->name('ai.conversations.destroy');
+    Route::post('ai/conversations/{ai_conversation}/messages', [AiConversationController::class, 'storeMessage'])
+        ->middleware('throttle:ai-chat')
+        ->whereNumber('ai_conversation')
+        ->name('ai.conversations.messages.store');
 });

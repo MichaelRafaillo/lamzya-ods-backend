@@ -15,7 +15,6 @@ class CustomerAddress extends Model
      */
     protected $fillable = [
         'customer_id',
-        'shopify_gid',
         'first_name',
         'last_name',
         'company',

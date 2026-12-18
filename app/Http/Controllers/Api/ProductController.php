@@ -28,7 +28,7 @@ class ProductController extends Controller
 
         $products = $this->productService->list($request->only([
             'search',
-            'category_id',
+            'collection_id',
             'status',
             'per_page',
         ]));

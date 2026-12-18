@@ -61,7 +61,7 @@ class CmsPageService
 
             StorefrontInvalidator::invalidateCms(
                 ['cms-pages', 'cms-page:'.$page->slug],
-                ['/'.$page->slug],
+                self::storefrontPathsForSlug($page->slug),
             );
 
             return $page;
@@ -91,10 +91,10 @@ class CmsPageService
             $this->appLogs->info($refreshed, 'CMS page updated', $refreshed->title);
 
             $tags = ['cms-pages', 'cms-page:'.$refreshed->slug];
-            $paths = ['/'.$refreshed->slug];
+            $paths = self::storefrontPathsForSlug($refreshed->slug);
             if ($previousSlug !== $refreshed->slug) {
                 $tags[] = 'cms-page:'.$previousSlug;
-                $paths[] = '/'.$previousSlug;
+                $paths = [...$paths, ...self::storefrontPathsForSlug($previousSlug)];
             }
 
             StorefrontInvalidator::invalidateCms($tags, $paths);
@@ -112,8 +112,23 @@ class CmsPageService
 
             StorefrontInvalidator::invalidateCms(
                 ['cms-pages', 'cms-page:'.$slug],
-                ['/'.$slug],
+                self::storefrontPathsForSlug($slug),
             );
         });
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function storefrontPathsForSlug(string $slug): array
+    {
+        $paths = ['/pages/'.$slug];
+
+        // Published page with slug "home" drives the storefront homepage.
+        if ($slug === 'home') {
+            $paths[] = '/';
+        }
+
+        return $paths;
     }
 }

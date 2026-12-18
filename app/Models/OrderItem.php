@@ -16,7 +16,6 @@ class OrderItem extends Model
         'order_id',
         'product_id',
         'variant_id',
-        'shopify_line_item_gid',
         'title',
         'variant_title',
         'sku',

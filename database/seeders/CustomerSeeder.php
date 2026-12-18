@@ -60,7 +60,6 @@ class CustomerSeeder extends Seeder
                 'email_marketing_state' => EmailMarketingState::NotSubscribed,
                 'phone' => '+14155550123',
                 'tags' => ['local'],
-                'shopify_gid' => 'gid://shopify/Customer/1001',
                 'addresses' => [
                     [
                         'first_name' => 'Alex',

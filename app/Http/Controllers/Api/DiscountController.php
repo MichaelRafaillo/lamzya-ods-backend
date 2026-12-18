@@ -23,7 +23,15 @@ class DiscountController extends Controller
     {
         $this->authorize('viewAny', Discount::class);
 
-        $paginator = $this->discounts->list($request->only(['search', 'is_active', 'per_page', 'page']));
+        $paginator = $this->discounts->list($request->only([
+            'search',
+            'is_active',
+            'type',
+            'method',
+            'class',
+            'per_page',
+            'page',
+        ]));
 
         return response()->json([
             'data' => DiscountResource::collection($paginator->items()),
@@ -51,6 +59,8 @@ class DiscountController extends Controller
     public function show(Discount $discount): JsonResponse
     {
         $this->authorize('view', $discount);
+
+        $discount->load(['collections', 'products', 'customerSegments']);
 
         return response()->json([
             'data' => new DiscountResource($discount),

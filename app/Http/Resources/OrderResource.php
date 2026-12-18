@@ -15,6 +15,21 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class OrderResource extends JsonResource
 {
     /**
+     * @var array<string, mixed>|null
+     */
+    private ?array $conversion = null;
+
+    /**
+     * @param  array<string, mixed>  $conversion
+     */
+    public function withConversion(array $conversion): self
+    {
+        $this->conversion = $conversion;
+
+        return $this;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -27,9 +42,7 @@ class OrderResource extends JsonResource
             'number' => $this->number,
             'name' => $this->name,
             'display_name' => $this->displayLabel(),
-            'shopify_gid' => $this->shopify_gid,
-            'shopify_order_number' => $this->shopify_order_number,
-            'shopify_ordered_at' => $this->shopify_ordered_at?->toIso8601String(),
+            'ordered_at' => $this->ordered_at?->toIso8601String(),
             'customer_id' => $this->customer_id,
             'customer_snapshot' => $this->customer_snapshot,
             'shipping_address_snapshot' => $this->shipping_address_snapshot,
@@ -77,6 +90,7 @@ class OrderResource extends JsonResource
             'items_count' => $this->whenCounted('items'),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'app_logs' => AppLogResource::collection($this->whenLoaded('visibleAppLogs')),
+            'conversion' => $this->when($this->conversion !== null, $this->conversion),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

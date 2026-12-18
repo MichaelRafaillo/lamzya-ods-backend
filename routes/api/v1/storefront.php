@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\Storefront\StorefrontAccountController;
 use App\Http\Controllers\Api\Storefront\StorefrontAddressController;
+use App\Http\Controllers\Api\Storefront\StorefrontAnalyticsController;
 use App\Http\Controllers\Api\Storefront\StorefrontAuthController;
 use App\Http\Controllers\Api\Storefront\StorefrontCartController;
 use App\Http\Controllers\Api\Storefront\StorefrontCatalogController;
-use App\Http\Controllers\Api\Storefront\StorefrontCategoryController;
+use App\Http\Controllers\Api\Storefront\StorefrontCollectionController;
 use App\Http\Controllers\Api\Storefront\StorefrontCheckoutController;
 use App\Http\Controllers\Api\Storefront\StorefrontCmsController;
 use App\Http\Controllers\Api\Storefront\StorefrontHealthController;
@@ -18,14 +19,18 @@ Route::middleware('throttle:api-storefront')->group(function (): void {
 
     Route::get('/slugs', [StorefrontCatalogController::class, 'slugs'])->name('slugs');
 
-    Route::get('/categories', [StorefrontCategoryController::class, 'index'])->name('categories.index');
-    Route::get('/categories/{slug}', [StorefrontCategoryController::class, 'show'])->name('categories.show');
+    Route::get('/collections', [StorefrontCollectionController::class, 'index'])->name('collections.index');
+    Route::get('/collections/{slug}', [StorefrontCollectionController::class, 'show'])->name('collections.show');
 
     Route::get('/products', [StorefrontCatalogController::class, 'index'])->name('products.index');
     Route::get('/products/{slug}', [StorefrontCatalogController::class, 'show'])->name('products.show');
 
     Route::get('/cms/pages/{slug}', [StorefrontCmsController::class, 'showPage'])->name('cms.pages.show');
     Route::get('/cms/banners', [StorefrontCmsController::class, 'banners'])->name('cms.banners.index');
+
+    Route::post('/analytics/events', [StorefrontAnalyticsController::class, 'store'])
+        ->middleware('throttle:api-analytics')
+        ->name('analytics.events');
 
     Route::prefix('auth')->as('auth.')->group(function (): void {
         Route::post('/register', [StorefrontAuthController::class, 'register'])
@@ -64,6 +69,7 @@ Route::middleware('throttle:api-storefront')->group(function (): void {
     });
 
     Route::prefix('checkout')->as('checkout.')->group(function (): void {
+        Route::post('/progress', [StorefrontCheckoutController::class, 'progress'])->name('progress');
         Route::post('/summary', [StorefrontCheckoutController::class, 'summary'])->name('summary');
         Route::post('/place-order', [StorefrontCheckoutController::class, 'placeOrder'])->name('place-order');
     });

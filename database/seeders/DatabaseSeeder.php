@@ -30,8 +30,10 @@ class DatabaseSeeder extends Seeder
             ->count(24)
             ->create();
 
+        $this->call(CatalogSeeder::class);
         $this->call(DriverSeeder::class);
         $this->call(CustomerSeeder::class);
         $this->call(OrderSeeder::class);
+        $this->call(CustomerSegmentSeeder::class);
     }
 }

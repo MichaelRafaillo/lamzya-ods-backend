@@ -123,31 +123,4 @@ class CustomerTest extends TestCase
         $this->assertDatabaseCount('customer_addresses', 0);
     }
 
-    public function test_list_can_filter_linked_to_shopify(): void
-    {
-        $actor = User::query()->create([
-            'name' => 'Admin',
-            'username' => 'admin_cust',
-            'email' => 'admin_cust@example.com',
-            'password' => bcrypt('password'),
-            'role' => UserRole::Administrator,
-            'is_active' => true,
-        ]);
-
-        Customer::factory()->create([
-            'email' => 'local@example.com',
-            'shopify_gid' => null,
-        ]);
-
-        Customer::factory()->linkedToShopify()->create([
-            'email' => 'linked@example.com',
-        ]);
-
-        Sanctum::actingAs($actor);
-
-        $this->getJson('/api/customers?linked_to_shopify=true')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.email', 'linked@example.com');
-    }
 }

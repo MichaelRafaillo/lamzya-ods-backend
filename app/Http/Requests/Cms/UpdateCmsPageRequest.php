@@ -7,9 +7,12 @@ namespace App\Http\Requests\Cms;
 use App\Enums\CmsPageStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateCmsPageRequest extends FormRequest
 {
+    use ValidatesCmsSections;
+
     public function authorize(): bool
     {
         $page = $this->route('cms_page');
@@ -34,5 +37,10 @@ class UpdateCmsPageRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(CmsPageStatus::class)],
             'published_at' => ['nullable', 'date'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $v) => $this->validateCmsSections($v));
     }
 }

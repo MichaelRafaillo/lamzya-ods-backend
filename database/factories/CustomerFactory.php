@@ -22,7 +22,6 @@ class CustomerFactory extends Factory
         $lastName = fake()->lastName();
 
         return [
-            'shopify_gid' => null,
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => fake()->unique()->safeEmail(),
@@ -31,12 +30,5 @@ class CustomerFactory extends Factory
             'image_url' => 'https://i.pravatar.cc/150?u='.urlencode($firstName.$lastName),
             'tags' => fake()->boolean(40) ? fake()->randomElements(['vip', 'wholesale', 'newsletter', 'local'], fake()->numberBetween(1, 2)) : [],
         ];
-    }
-
-    public function linkedToShopify(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'shopify_gid' => 'gid://shopify/Customer/'.fake()->unique()->numerify('########'),
-        ]);
     }
 }

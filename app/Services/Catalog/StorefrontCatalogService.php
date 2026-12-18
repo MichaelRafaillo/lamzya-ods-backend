@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Catalog;
 
-use App\Enums\CategoryStatus;
 use App\Enums\CmsPageStatus;
+use App\Enums\CollectionSort;
+use App\Enums\CollectionStatus;
 use App\Enums\ProductStatus;
 use App\Enums\VariantStatus;
-use App\Http\Resources\Storefront\StorefrontCategoryResource;
+use App\Http\Resources\Storefront\StorefrontCollectionResource;
 use App\Http\Resources\Storefront\StorefrontProductCardResource;
 use App\Http\Resources\Storefront\StorefrontProductDetailResource;
-use App\Models\Category;
 use App\Models\CmsPage;
+use App\Models\Collection;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -24,11 +25,11 @@ class StorefrontCatalogService
     /**
      * @return list<array<string, mixed>>
      */
-    public function categories(): array
+    public function collections(): array
     {
-        return StorefrontCache::remember('catalog', 'categories:list', function (): array {
-            $categories = Category::query()
-                ->where('status', CategoryStatus::Active->value)
+        return StorefrontCache::remember('catalog', 'collections:list', function (): array {
+            $collections = Collection::query()
+                ->where('status', CollectionStatus::Active->value)
                 ->withCount([
                     'products as active_products_count' => fn (Builder $q) => $q->where('status', ProductStatus::Active->value),
                 ])
@@ -36,34 +37,35 @@ class StorefrontCatalogService
                 ->orderBy('name')
                 ->get();
 
-            return StorefrontCategoryResource::collection($categories)->resolve();
+            return StorefrontCollectionResource::collection($collections)->resolve();
         });
     }
 
     /**
      * @return array<string, mixed>|null
      */
-    public function categoryBySlug(string $slug): ?array
+    public function collectionBySlug(string $slug): ?array
     {
-        return StorefrontCache::rememberNotNull('catalog', 'category:'.$slug, function () use ($slug): ?array {
-            $category = Category::query()
+        return StorefrontCache::rememberNotNull('catalog', 'collection:'.$slug, function () use ($slug): ?array {
+            $collection = Collection::query()
                 ->where('slug', $slug)
-                ->where('status', CategoryStatus::Active->value)
+                ->where('status', CollectionStatus::Active->value)
                 ->withCount([
                     'products as active_products_count' => fn (Builder $q) => $q->where('status', ProductStatus::Active->value),
                 ])
                 ->first();
 
-            if (! $category) {
+            if (! $collection) {
                 return null;
             }
 
-            return (new StorefrontCategoryResource($category))->resolve();
+            return (new StorefrontCollectionResource($collection))->resolve();
         });
     }
 
     /**
      * @param  array{
+     *     collection?: string,
      *     category?: string,
      *     search?: string,
      *     min_price?: numeric-string|float|int,
@@ -89,10 +91,9 @@ class StorefrontCatalogService
                 ->selectSub($availableStockSub, 'storefront_available_quantity')
                 ->selectSub($defaultPriceSub, 'storefront_default_price')
                 ->where('products.status', ProductStatus::Active->value)
-                ->whereHas('category', fn (Builder $cat) => $cat->where('status', CategoryStatus::Active->value))
                 ->whereHas('variants', fn (Builder $v) => $v->where('status', VariantStatus::Active->value))
                 ->with([
-                    'category:id,name,slug',
+                    'collections' => fn ($q) => $q->where('status', CollectionStatus::Active->value)->orderBy('sort_order'),
                     'images',
                     'variants' => fn ($q) => $q
                         ->where('status', VariantStatus::Active->value)
@@ -100,9 +101,14 @@ class StorefrontCatalogService
                         ->orderBy('id'),
                 ]);
 
-            if ($normalized['category'] !== '') {
-                $categorySlug = $normalized['category'];
-                $query->whereHas('category', fn (Builder $cat) => $cat->where('slug', $categorySlug));
+            if ($normalized['collection'] !== '') {
+                $collectionSlug = $normalized['collection'];
+                $query->whereHas(
+                    'collections',
+                    fn (Builder $col) => $col
+                        ->where('collections.slug', $collectionSlug)
+                        ->where('collections.status', CollectionStatus::Active->value),
+                );
             }
 
             if ($normalized['search'] !== '') {
@@ -140,11 +146,7 @@ class StorefrontCatalogService
                 ]);
             }
 
-            match ($normalized['sort']) {
-                'price_asc' => $query->orderBy('storefront_default_price')->orderByDesc('products.id'),
-                'price_desc' => $query->orderByDesc('storefront_default_price')->orderByDesc('products.id'),
-                default => $query->orderByDesc('products.published_at')->orderByDesc('products.id'),
-            };
+            $this->applyProductSort($query, $normalized['sort'], $normalized['collection']);
 
             $paginator = $query->paginate(
                 perPage: $normalized['per_page'],
@@ -172,9 +174,8 @@ class StorefrontCatalogService
             $product = Product::query()
                 ->where('slug', $slug)
                 ->where('status', ProductStatus::Active->value)
-                ->whereHas('category', fn (Builder $cat) => $cat->where('status', CategoryStatus::Active->value))
                 ->with([
-                    'category:id,name,slug',
+                    'collections' => fn ($q) => $q->where('status', CollectionStatus::Active->value)->orderBy('sort_order'),
                     'images',
                     'options.values',
                     'variants' => fn ($q) => $q
@@ -200,13 +201,13 @@ class StorefrontCatalogService
     }
 
     /**
-     * @return array{products: list<string>, categories: list<string>, cms_pages: list<string>}
+     * @return array{products: list<string>, collections: list<string>, cms_pages: list<string>}
      */
     public function slugManifest(): array
     {
         return StorefrontCache::remember('catalog', 'slugs:manifest', function (): array {
-            $categories = Category::query()
-                ->where('status', CategoryStatus::Active->value)
+            $collections = Collection::query()
+                ->where('status', CollectionStatus::Active->value)
                 ->orderBy('sort_order')
                 ->pluck('slug')
                 ->values()
@@ -214,7 +215,6 @@ class StorefrontCatalogService
 
             $products = Product::query()
                 ->where('status', ProductStatus::Active->value)
-                ->whereHas('category', fn (Builder $cat) => $cat->where('status', CategoryStatus::Active->value))
                 ->orderByDesc('published_at')
                 ->pluck('slug')
                 ->values()
@@ -229,7 +229,7 @@ class StorefrontCatalogService
 
             return [
                 'products' => $products,
-                'categories' => $categories,
+                'collections' => $collections,
                 'cms_pages' => $cmsPages,
             ];
         });
@@ -265,9 +265,46 @@ class StorefrontCatalogService
     }
 
     /**
+     * @param  Builder<Product>  $query
+     */
+    private function applyProductSort(Builder $query, string $sort, string $collectionSlug): void
+    {
+        if ($sort === 'collection' && $collectionSlug !== '') {
+            $collection = Collection::query()->where('slug', $collectionSlug)->first();
+            $sort = match ($collection?->sort) {
+                CollectionSort::TitleAsc => 'title_asc',
+                CollectionSort::TitleDesc => 'title_desc',
+                CollectionSort::PriceAsc => 'price_asc',
+                CollectionSort::PriceDesc => 'price_desc',
+                CollectionSort::Newest => 'newest',
+                default => 'manual',
+            };
+
+            if ($sort === 'manual') {
+                $query
+                    ->join('collection_product as sort_pivot', 'sort_pivot.product_id', '=', 'products.id')
+                    ->join('collections as sort_collection', 'sort_collection.id', '=', 'sort_pivot.collection_id')
+                    ->where('sort_collection.slug', $collectionSlug)
+                    ->orderBy('sort_pivot.position')
+                    ->orderBy('products.id');
+
+                return;
+            }
+        }
+
+        match ($sort) {
+            'price_asc' => $query->orderBy('storefront_default_price')->orderByDesc('products.id'),
+            'price_desc' => $query->orderByDesc('storefront_default_price')->orderByDesc('products.id'),
+            'title_asc' => $query->orderBy('products.name')->orderByDesc('products.id'),
+            'title_desc' => $query->orderByDesc('products.name')->orderByDesc('products.id'),
+            default => $query->orderByDesc('products.published_at')->orderByDesc('products.id'),
+        };
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      * @return array{
-     *     category: string,
+     *     collection: string,
      *     search: string,
      *     min_price: float|null,
      *     max_price: float|null,
@@ -285,12 +322,14 @@ class StorefrontCatalogService
         }
 
         $sort = (string) ($filters['sort'] ?? 'newest');
-        if (! in_array($sort, ['newest', 'price_asc', 'price_desc'], true)) {
+        if (! in_array($sort, ['newest', 'price_asc', 'price_desc', 'title_asc', 'title_desc', 'collection'], true)) {
             $sort = 'newest';
         }
 
+        $collection = trim((string) ($filters['collection'] ?? $filters['category'] ?? ''));
+
         return [
-            'category' => trim((string) ($filters['category'] ?? '')),
+            'collection' => $collection,
             'search' => trim((string) ($filters['search'] ?? '')),
             'min_price' => isset($filters['min_price']) && $filters['min_price'] !== '' ? (float) $filters['min_price'] : null,
             'max_price' => isset($filters['max_price']) && $filters['max_price'] !== '' ? (float) $filters['max_price'] : null,

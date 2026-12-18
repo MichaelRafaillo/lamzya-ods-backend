@@ -62,6 +62,9 @@ class OrderService
             $attributes = $this->validator->normalizePaymentState($attributes);
             $attributes['number'] = $number;
             $attributes['name'] = '#'.$number;
+            if (! array_key_exists('ordered_at', $attributes) || $attributes['ordered_at'] === null) {
+                $attributes['ordered_at'] = now();
+            }
             $attributes['status'] = OrderStatus::New->value;
             $attributes['customer_snapshot'] = $this->buildCustomerSnapshot($data);
             $attributes['shipping_address_snapshot'] = $this->normalizeAddressSnapshot(
@@ -248,9 +251,7 @@ class OrderService
     private function orderAttributes(array $data): array
     {
         $attributes = Arr::only($data, [
-            'shopify_gid',
-            'shopify_order_number',
-            'shopify_ordered_at',
+            'ordered_at',
             'customer_id',
             'shipping_rate_snapshot',
             'subtotal_price',
@@ -276,7 +277,7 @@ class OrderService
             'inventory_id',
         ]);
 
-        foreach (['shopify_gid', 'shopify_order_number', 'shopify_ordered_at', 'bosta_delivery_id', 'bosta_tracking_number', 'note', 'packaging_note', 'shipment_note', 'feedback_note', 'discount_code'] as $nullable) {
+        foreach (['ordered_at', 'bosta_delivery_id', 'bosta_tracking_number', 'note', 'packaging_note', 'shipment_note', 'feedback_note', 'discount_code'] as $nullable) {
             if (array_key_exists($nullable, $attributes) && $attributes[$nullable] === '') {
                 $attributes[$nullable] = null;
             }
@@ -390,7 +391,6 @@ class OrderService
             $order->items()->create([
                 'product_id' => $itemData['product_id'] ?? $variant?->product_id,
                 'variant_id' => $variant?->id,
-                'shopify_line_item_gid' => ($itemData['shopify_line_item_gid'] ?? '') ?: null,
                 'title' => $title,
                 'variant_title' => $variantTitle,
                 'sku' => $itemData['sku'] ?? $variant?->sku,

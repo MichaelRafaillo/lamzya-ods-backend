@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Enums\CategoryStatus;
 use App\Enums\OrderFeedbackStatus;
 use App\Enums\OrderPaymentMethod;
 use App\Enums\OrderShipmentMethod;
@@ -12,7 +11,6 @@ use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\UserRole;
 use App\Enums\VariantStatus;
-use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -55,15 +53,7 @@ class OrderTest extends TestCase
             'is_active' => true,
         ]);
 
-        $category = Category::query()->create([
-            'name' => 'Goods',
-            'slug' => 'goods',
-            'sort_order' => 0,
-            'status' => CategoryStatus::Active,
-        ]);
-
         $product = Product::query()->create([
-            'category_id' => $category->id,
             'name' => 'Mug',
             'status' => ProductStatus::Active,
         ]);
@@ -92,8 +82,7 @@ class OrderTest extends TestCase
 
         $create = $this->postJson('/api/orders', [
             'customer_id' => $this->customer->id,
-            'shopify_order_number' => '1001',
-            'shopify_ordered_at' => '2026-07-30 14:30:00',
+            'ordered_at' => '2026-07-30 14:30:00',
             'total_shipping' => 25,
             'shipment_method' => OrderShipmentMethod::InHouse->value,
             'driver_user_id' => $this->driver->id,
@@ -114,14 +103,13 @@ class OrderTest extends TestCase
 
         $create->assertCreated()
             ->assertJsonPath('data.status', OrderStatus::New->value)
-            ->assertJsonPath('data.display_name', '#1001')
-            ->assertJsonPath('data.shopify_order_number', '1001')
             ->assertJsonPath('data.customer_snapshot.display_name', 'Jane Doe')
             ->assertJsonPath('data.shipping_address_snapshot.territory_code', 'EG')
             ->assertJsonPath('data.items.0.sku', 'MUG-ORD-1')
             ->assertJsonPath('data.items.0.quantity', 2);
 
-        $this->assertNotNull($create->json('data.shopify_ordered_at'));
+        $this->assertSame($create->json('data.name'), $create->json('data.display_name'));
+        $this->assertNotNull($create->json('data.ordered_at'));
 
         $orderId = $create->json('data.id');
 
@@ -219,7 +207,7 @@ class OrderTest extends TestCase
         $prepaidBosta = $this->postJson('/api/orders', [
             'customer_id' => $this->customer->id,
             'shipment_method' => OrderShipmentMethod::Bosta->value,
-            'payment_method' => OrderPaymentMethod::ShopifyPrepaid->value,
+            'payment_method' => OrderPaymentMethod::Prepaid->value,
             'items' => [
                 ['variant_id' => $this->variant->id, 'quantity' => 1],
             ],
@@ -227,7 +215,7 @@ class OrderTest extends TestCase
 
         $prepaidBosta->assertCreated()
             ->assertJsonPath('data.shipment_method', OrderShipmentMethod::Bosta->value)
-            ->assertJsonPath('data.payment_method', OrderPaymentMethod::ShopifyPrepaid->value)
+            ->assertJsonPath('data.payment_method', OrderPaymentMethod::Prepaid->value)
             ->assertJsonPath('data.is_paid', true);
 
         $ok = $this->postJson('/api/orders', [
@@ -418,12 +406,12 @@ class OrderTest extends TestCase
             ->assertJsonPath('data.is_paid', true);
 
         $this->putJson("/api/orders/{$orderId}", [
-            'payment_method' => OrderPaymentMethod::ShopifyPrepaid->value,
+            'payment_method' => OrderPaymentMethod::Prepaid->value,
             'is_paid' => false,
         ])->assertStatus(422);
 
         $this->putJson("/api/orders/{$orderId}", [
-            'payment_method' => OrderPaymentMethod::ShopifyPrepaid->value,
+            'payment_method' => OrderPaymentMethod::Prepaid->value,
         ])->assertOk()
             ->assertJsonPath('data.is_paid', true);
     }

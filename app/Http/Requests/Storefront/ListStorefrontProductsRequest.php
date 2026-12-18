@@ -20,6 +20,7 @@ class ListStorefrontProductsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'collection' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
             'search' => ['nullable', 'string', 'max:255'],
             'min_price' => ['nullable', 'numeric', 'min:0'],

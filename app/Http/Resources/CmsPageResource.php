@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\CmsPage;
+use App\Services\CMS\CmsSectionSchema;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,12 +19,14 @@ class CmsPageResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $sections = CmsSectionSchema::normalize($this->blocks ?? []);
+
         return [
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
             'body' => $this->body,
-            'blocks' => $this->blocks ?? [],
+            'blocks' => $sections,
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,
             'status' => $this->status?->value,

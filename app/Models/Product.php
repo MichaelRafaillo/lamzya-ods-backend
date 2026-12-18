@@ -8,7 +8,7 @@ use App\Enums\ProductStatus;
 use App\Models\Concerns\HasAppLogs;
 use App\Support\SlugGenerator;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
@@ -19,7 +19,6 @@ class Product extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'category_id',
         'name',
         'slug',
         'description',
@@ -35,7 +34,6 @@ class Product extends Model
     protected function casts(): array
     {
         return [
-            'category_id' => 'integer',
             'status' => ProductStatus::class,
             'published_at' => 'datetime',
         ];
@@ -63,9 +61,11 @@ class Product extends Model
         });
     }
 
-    public function category(): BelongsTo
+    public function collections(): BelongsToMany
     {
-        return $this->belongsTo(Category::class);
+        return $this->belongsToMany(Collection::class)
+            ->withPivot('position')
+            ->withTimestamps();
     }
 
     public function options(): HasMany

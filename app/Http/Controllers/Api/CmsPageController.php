@@ -10,6 +10,7 @@ use App\Http\Requests\Cms\UpdateCmsPageRequest;
 use App\Http\Resources\CmsPageResource;
 use App\Models\CmsPage;
 use App\Services\CMS\CmsPageService;
+use App\Services\CMS\CmsSectionSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -19,6 +20,15 @@ class CmsPageController extends Controller
     public function __construct(
         private readonly CmsPageService $cmsPageService,
     ) {}
+
+    public function sectionTypes(): JsonResponse
+    {
+        $this->authorize('viewAny', CmsPage::class);
+
+        return response()->json([
+            'data' => CmsSectionSchema::definitions(),
+        ]);
+    }
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -35,7 +45,7 @@ class CmsPageController extends Controller
 
     public function store(StoreCmsPageRequest $request): JsonResponse
     {
-        $page = $this->cmsPageService->create($request->validated());
+        $page = $this->cmsPageService->create($request->cmsPagePayload());
 
         return response()->json([
             'message' => 'CMS page created successfully.',
@@ -52,7 +62,7 @@ class CmsPageController extends Controller
 
     public function update(UpdateCmsPageRequest $request, CmsPage $cmsPage): JsonResponse
     {
-        $page = $this->cmsPageService->update($cmsPage, $request->validated());
+        $page = $this->cmsPageService->update($cmsPage, $request->cmsPagePayload());
 
         return response()->json([
             'message' => 'CMS page updated successfully.',

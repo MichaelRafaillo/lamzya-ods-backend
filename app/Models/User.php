@@ -128,4 +128,14 @@ class User extends Authenticatable
     {
         return $this->canViewCatalog() || $this->role === UserRole::Driver;
     }
+
+    public function isDriver(): bool
+    {
+        return $this->role === UserRole::Driver;
+    }
+
+    public function canAccessStaffApp(): bool
+    {
+        return ! $this->isDriver();
+    }
 }

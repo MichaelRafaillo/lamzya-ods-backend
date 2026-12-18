@@ -40,20 +40,22 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
     {
         Sanctum::actingAs($this->editor);
 
-        $activeCategory = $this->postJson('/api/v1/admin/categories', [
+        $activeCollection = $this->postJson('/api/v1/admin/collections', [
             'name' => 'Luxury Candles',
             'meta_title' => 'Buy Luxury Candles | Lamzya',
             'meta_description' => 'Hand-poured scented candles.',
             'status' => 'active',
+            'type' => 'manual',
         ])->assertCreated()->json('data');
 
-        $draftCategory = $this->postJson('/api/v1/admin/categories', [
+        $draftCollection = $this->postJson('/api/v1/admin/collections', [
             'name' => 'PrivateArchive',
             'status' => 'inactive',
+            'type' => 'manual',
         ])->assertCreated()->json('data');
 
         $activeProduct = $this->postJson('/api/v1/admin/products', [
-            'category_id' => $activeCategory['id'],
+            'collection_ids' => [$activeCollection['id']],
             'name' => 'Amber Oud Candle',
             'description' => 'Warm amber and oud notes.',
             'status' => 'active',
@@ -77,7 +79,7 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
 
         // Draft product should never appear on storefront
         $this->postJson('/api/v1/admin/products', [
-            'category_id' => $activeCategory['id'],
+            'collection_ids' => [$activeCollection['id']],
             'name' => 'Secret Prototype Candle',
             'status' => 'draft',
             'variants' => [
@@ -94,16 +96,16 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
         // Public Storefront requests (no auth)
         $this->app['auth']->forgetGuards();
 
-        $categoriesRes = $this->getJson('/api/v1/storefront/categories')->assertOk();
-        $this->assertCount(1, $categoriesRes->json('data'));
-        $categoriesRes->assertJsonPath('data.0.slug', 'luxury-candles')
+        $collectionsRes = $this->getJson('/api/v1/storefront/collections')->assertOk();
+        $this->assertCount(1, $collectionsRes->json('data'));
+        $collectionsRes->assertJsonPath('data.0.slug', 'luxury-candles')
             ->assertJsonPath('data.0.seo.meta_title', 'Buy Luxury Candles | Lamzya')
             ->assertJsonPath('data.0.products_count', 1);
 
-        $this->getJson('/api/v1/storefront/categories/'.$draftCategory['slug'])->assertNotFound();
+        $this->getJson('/api/v1/storefront/collections/'.$draftCollection['slug'])->assertNotFound();
         $this->getJson('/api/v1/storefront/products/secret-prototype-candle')->assertNotFound();
 
-        $listRes = $this->getJson('/api/v1/storefront/products?category=luxury-candles&min_price=600&max_price=700')
+        $listRes = $this->getJson('/api/v1/storefront/products?collection=luxury-candles&min_price=600&max_price=700')
             ->assertOk();
         $this->assertCount(1, $listRes->json('data'));
         $listRes->assertJsonPath('data.0.slug', 'amber-oud-candle')
@@ -123,7 +125,7 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
 
         $slugs = $this->getJson('/api/v1/storefront/slugs')->assertOk()->json('data');
         $this->assertSame(['amber-oud-candle'], $slugs['products']);
-        $this->assertSame(['luxury-candles'], $slugs['categories']);
+        $this->assertSame(['luxury-candles'], $slugs['collections']);
     }
 
     public function test_storefront_stock_only_counts_active_storefront_inventories_and_invalidates_cache_and_isr(): void
@@ -149,13 +151,13 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
             'is_storefront' => false,
         ]);
 
-        $category = $this->postJson('/api/v1/admin/categories', [
+        $this->postJson('/api/v1/admin/collections', [
             'name' => 'Diffusers',
             'status' => 'active',
-        ])->assertCreated()->json('data');
+            'type' => 'manual',
+        ])->assertCreated();
 
         $product = $this->postJson('/api/v1/admin/products', [
-            'category_id' => $category['id'],
             'name' => 'White Musk Diffuser',
             'status' => 'active',
             'variants' => [
@@ -229,7 +231,7 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
             'title' => 'Shipping & Returns',
             'body' => '<p>Fast delivery across Egypt.</p>',
             'blocks' => [
-                ['type' => 'faq', 'items' => [['q' => 'Return window?', 'a' => '14 days']]],
+                ['type' => 'rich_text', 'settings' => ['heading' => 'Returns', 'body' => '14 days']],
             ],
             'meta_title' => 'Shipping Policy | Lamzya',
             'status' => 'draft',
@@ -247,7 +249,7 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.title', 'Shipping & Returns')
             ->assertJsonPath('data.seo.meta_title', 'Shipping Policy | Lamzya')
-            ->assertJsonPath('data.blocks.0.type', 'faq');
+            ->assertJsonPath('data.blocks.0.type', 'rich_text');
 
         // 2. Create active + future-scheduled CMS banners
         $desktopBanner = UploadedFile::fake()->create('hero.webp', 64, 'image/webp');
@@ -257,7 +259,7 @@ class PhaseTwoStorefrontCatalogCmsTest extends TestCase
             'placement' => 'home_hero',
             'image' => $desktopBanner,
             'cta_label' => 'Shop Now',
-            'cta_url' => '/categories/luxury-candles',
+            'cta_url' => '/collections/luxury-candles',
             'sort_order' => 1,
             'is_active' => '1',
         ], ['Accept' => 'application/json'])->assertCreated();

@@ -30,9 +30,7 @@ class Order extends Model
         'number',
         'guest_token',
         'name',
-        'shopify_gid',
-        'shopify_order_number',
-        'shopify_ordered_at',
+        'ordered_at',
         'customer_id',
         'customer_snapshot',
         'shipping_address_snapshot',
@@ -98,7 +96,7 @@ class Order extends Model
             'status' => OrderStatus::class,
             'stock_state' => OrderStockState::class,
             'delivery_date' => 'date',
-            'shopify_ordered_at' => 'datetime',
+            'ordered_at' => 'datetime',
             'shipment_method' => OrderShipmentMethod::class,
             'payment_method' => OrderPaymentMethod::class,
             'feedback_status' => OrderFeedbackStatus::class,
@@ -128,18 +126,16 @@ class Order extends Model
     }
 
     /**
-     * Primary customer-facing identifier: Shopify order number when present.
+     * Primary customer-facing identifier.
      */
     public function displayLabel(): string
     {
-        if (filled($this->shopify_order_number)) {
-            $number = ltrim((string) $this->shopify_order_number, '#');
-
-            return '#'.$number;
-        }
-
         if (filled($this->name)) {
             return (string) $this->name;
+        }
+
+        if ($this->number !== null) {
+            return '#'.$this->number;
         }
 
         return 'Order '.$this->id;

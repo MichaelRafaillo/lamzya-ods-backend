@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Catalog;
 
+use App\Enums\CollectionType;
+use App\Models\Collection;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductOption;
@@ -25,15 +27,16 @@ class ProductService
     public function __construct(
         private readonly InventoryStockService $inventoryStockService,
         private readonly AppLogService $appLogs,
+        private readonly CollectionMembershipService $collectionMembership,
     ) {}
 
     /**
-     * @param  array{search?: string, category_id?: int|string, status?: string, per_page?: int}  $filters
+     * @param  array{search?: string, collection_id?: int|string, status?: string, per_page?: int}  $filters
      */
     public function list(array $filters = []): LengthAwarePaginator
     {
         $query = Product::query()
-            ->with(['category', 'variants' => fn ($q) => $q->where('is_default', true)])
+            ->with(['collections', 'variants' => fn ($q) => $q->where('is_default', true)])
             ->latest();
 
         if (! empty($filters['search'])) {
@@ -45,8 +48,8 @@ class ProductService
             });
         }
 
-        if (! empty($filters['category_id'])) {
-            $query->where('category_id', $filters['category_id']);
+        if (! empty($filters['collection_id'])) {
+            $query->whereHas('collections', fn ($q) => $q->where('collections.id', $filters['collection_id']));
         }
 
         if (! empty($filters['status'])) {
@@ -61,7 +64,7 @@ class ProductService
     public function loadFull(Product $product): Product
     {
         return $product->load([
-            'category',
+            'collections',
             'options.values',
             'variants.optionValues.option',
             'variants.images',
@@ -80,7 +83,6 @@ class ProductService
             $data['slug'] = SlugGenerator::unique($slugSource, 'products');
 
             $product = Product::query()->create(Arr::only($data, [
-                'category_id',
                 'name',
                 'slug',
                 'description',
@@ -90,6 +92,8 @@ class ProductService
                 'published_at',
             ]));
 
+            $this->syncManualCollections($product, $data['collection_ids'] ?? []);
+
             $valueIdMap = $this->syncOptions($product, $data['options'] ?? []);
             $variants = $this->normalizeVariantsForProductOptions(
                 $product,
@@ -98,6 +102,7 @@ class ProductService
             );
             $this->syncVariants($product, $variants, $valueIdMap);
             $this->syncProductImages($product, $newImages, $data['remove_image_ids'] ?? []);
+            $this->collectionMembership->syncProductAcrossAutomated($product);
 
             $this->appLogs->info($product, 'Product created', $product->name);
 
@@ -122,7 +127,6 @@ class ProductService
             }
 
             $product->update(Arr::only($data, [
-                'category_id',
                 'name',
                 'slug',
                 'description',
@@ -132,6 +136,10 @@ class ProductService
                 'published_at',
             ]));
 
+            if (array_key_exists('collection_ids', $data)) {
+                $this->syncManualCollections($product, $data['collection_ids'] ?? []);
+            }
+
             $valueIdMap = $this->syncOptions($product, $data['options'] ?? []);
             $variants = $this->normalizeVariantsForProductOptions(
                 $product,
@@ -140,6 +148,7 @@ class ProductService
             );
             $this->syncVariants($product, $variants, $valueIdMap);
             $this->syncProductImages($product, $newImages, $data['remove_image_ids'] ?? []);
+            $this->collectionMembership->syncProductAcrossAutomated($product->refresh());
 
             $this->appLogs->info($product, 'Product updated', $product->name);
 
@@ -154,7 +163,7 @@ class ProductService
     {
         DB::transaction(function () use ($product): void {
             $slug = $product->slug;
-            $categorySlug = $product->category?->slug;
+            $collectionSlugs = $product->collections()->pluck('slug')->all();
 
             foreach ($product->images as $image) {
                 $this->deleteStoredPath($image->path);
@@ -163,11 +172,11 @@ class ProductService
             $this->appLogs->info($product, 'Product deleted', $product->name);
             $product->delete();
 
-            $tags = ['products', 'product:'.$slug];
-            $paths = ['/products', '/products/'.$slug];
-            if ($categorySlug) {
-                $tags[] = 'category:'.$categorySlug;
-                $paths[] = '/categories/'.$categorySlug;
+            $tags = ['products', 'product:'.$slug, 'collections'];
+            $paths = ['/products', '/products/'.$slug, '/collections'];
+            foreach ($collectionSlugs as $collectionSlug) {
+                $tags[] = 'collection:'.$collectionSlug;
+                $paths[] = '/collections/'.$collectionSlug;
             }
 
             StorefrontInvalidator::invalidateCatalog($tags, $paths);
@@ -616,11 +625,41 @@ class ProductService
             $paths[] = '/products/'.$previousSlug;
         }
 
-        if ($product->relationLoaded('category') && $product->category?->slug) {
-            $tags[] = 'category:'.$product->category->slug;
-            $paths[] = '/categories/'.$product->category->slug;
+        $collections = $product->relationLoaded('collections')
+            ? $product->collections
+            : $product->collections()->get(['slug']);
+
+        foreach ($collections as $collection) {
+            if ($collection->slug) {
+                $tags[] = 'collection:'.$collection->slug;
+                $paths[] = '/collections/'.$collection->slug;
+            }
         }
 
         StorefrontInvalidator::invalidateCatalog($tags, $paths);
+    }
+
+    /**
+     * @param  list<int|string>  $collectionIds
+     */
+    private function syncManualCollections(Product $product, array $collectionIds): void
+    {
+        $manualIds = Collection::query()
+            ->where('type', CollectionType::Manual)
+            ->whereIn('id', array_map('intval', $collectionIds))
+            ->pluck('id')
+            ->all();
+
+        $automatedIds = $product->collections()
+            ->where('type', CollectionType::Automated)
+            ->pluck('collections.id')
+            ->all();
+
+        $sync = [];
+        foreach ([...$manualIds, ...$automatedIds] as $id) {
+            $sync[(int) $id] = ['position' => 0];
+        }
+
+        $product->collections()->sync($sync);
     }
 }

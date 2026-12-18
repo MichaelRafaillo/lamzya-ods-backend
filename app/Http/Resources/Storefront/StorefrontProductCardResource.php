@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Storefront;
 
+use App\Http\Resources\Storefront\Concerns\HasPrimaryCollection;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -13,6 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class StorefrontProductCardResource extends JsonResource
 {
+    use HasPrimaryCollection;
+
     /**
      * @return array<string, mixed>
      */
@@ -32,11 +35,8 @@ class StorefrontProductCardResource extends JsonResource
             'id' => $this->id,
             'slug' => $this->slug,
             'name' => $this->name,
-            'category' => $this->relationLoaded('category') && $this->category ? [
-                'id' => $this->category->id,
-                'name' => $this->category->name,
-                'slug' => $this->category->slug,
-            ] : null,
+            'collection' => $this->primaryCollectionSummary(),
+            'category' => $this->primaryCollectionSummary(),
             'primary_image_url' => $primaryImage?->url,
             'price' => $defaultVariant?->selling_price,
             'compare_at_price' => $defaultVariant?->compare_at_price,

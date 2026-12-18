@@ -19,6 +19,7 @@ class StorefrontOrderResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'id' => $this->id,
             'number' => $this->number,
             'name' => $this->name,
             'status' => $this->status?->value,

@@ -22,7 +22,6 @@ class StoreCustomerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'shopify_gid' => ['nullable', 'string', 'max:255', 'unique:customers,shopify_gid'],
             'first_name' => ['nullable', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255', 'unique:customers,email'],
@@ -33,7 +32,6 @@ class StoreCustomerRequest extends FormRequest
             'tags.*' => ['string', 'max:100'],
             'addresses' => ['nullable', 'array'],
             'addresses.*.id' => ['nullable', 'integer'],
-            'addresses.*.shopify_gid' => ['nullable', 'string', 'max:255'],
             'addresses.*.first_name' => ['nullable', 'string', 'max:255'],
             'addresses.*.last_name' => ['nullable', 'string', 'max:255'],
             'addresses.*.company' => ['nullable', 'string', 'max:255'],

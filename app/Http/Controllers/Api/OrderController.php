@@ -14,6 +14,7 @@ use App\Http\Requests\Order\UpdateOrderFeedbackRequest;
 use App\Http\Requests\Order\UpdateOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
+use App\Services\Analytics\OrderConversionService;
 use App\Services\Orders\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class OrderController extends Controller
 {
     public function __construct(
         private readonly OrderService $orderService,
+        private readonly OrderConversionService $orderConversion,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -39,7 +41,6 @@ class OrderController extends Controller
             'driver_user_id',
             'customer_id',
             'is_paid',
-            'linked_to_shopify',
             'delivery_date',
             'assignment',
             'sort',
@@ -80,7 +81,11 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        return new OrderResource($this->orderService->loadFull($order));
+        $full = $this->orderService->loadFull($order);
+
+        return (new OrderResource($full))->withConversion(
+            $this->orderConversion->summarize($full),
+        );
     }
 
     public function update(UpdateOrderRequest $request, Order $order): JsonResponse

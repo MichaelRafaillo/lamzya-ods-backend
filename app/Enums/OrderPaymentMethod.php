@@ -6,7 +6,7 @@ namespace App\Enums;
 
 enum OrderPaymentMethod: string
 {
-    case ShopifyPrepaid = 'shopify_prepaid';
+    case Prepaid = 'prepaid';
     case BostaCod = 'bosta_cod';
     case Cash = 'cash';
     case Visa = 'visa';
@@ -15,7 +15,7 @@ enum OrderPaymentMethod: string
     public function label(): string
     {
         return match ($this) {
-            self::ShopifyPrepaid => 'Shopify prepaid',
+            self::Prepaid => 'Prepaid',
             self::BostaCod => 'Bosta COD',
             self::Cash => 'Cash',
             self::Visa => 'Visa',
@@ -25,18 +25,18 @@ enum OrderPaymentMethod: string
 
     public function marksPaidByDefault(): bool
     {
-        return $this === self::ShopifyPrepaid;
+        return $this === self::Prepaid;
     }
 
     /**
      * Payment options allowed for a shipment method.
-     * Shopify prepaid is always allowed (e.g. prepaid on Shopify, delivered via Bosta).
+     * Prepaid is always allowed (e.g. prepaid online, delivered via Bosta).
      *
      * @return list<self>
      */
     public static function forShipment(?OrderShipmentMethod $shipment): array
     {
-        $methods = [self::ShopifyPrepaid];
+        $methods = [self::Prepaid];
 
         if ($shipment === OrderShipmentMethod::Bosta) {
             $methods[] = self::BostaCod;
