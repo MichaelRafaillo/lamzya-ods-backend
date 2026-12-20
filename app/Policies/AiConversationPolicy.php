@@ -11,26 +11,31 @@ class AiConversationPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canAccessStaffApp();
+        return $actor->can('ai.chat.use');
     }
 
     public function view(User $actor, AiConversation $conversation): bool
     {
-        return $actor->canAccessStaffApp() && $conversation->user_id === $actor->id;
+        return $actor->can('ai.chat.use') && $conversation->user_id === $actor->id;
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canAccessStaffApp();
+        return $actor->can('ai.chat.use');
     }
 
-    public function sendMessage(User $actor, AiConversation $conversation): bool
+    public function update(User $actor, AiConversation $conversation): bool
     {
-        return $actor->canAccessStaffApp() && $conversation->user_id === $actor->id;
+        return $actor->can('ai.chat.use') && $conversation->user_id === $actor->id;
     }
 
     public function delete(User $actor, AiConversation $conversation): bool
     {
-        return $actor->canAccessStaffApp() && $conversation->user_id === $actor->id;
+        return $actor->can('ai.chat.use') && $conversation->user_id === $actor->id;
+    }
+
+    public function sendMessage(User $actor, AiConversation $conversation): bool
+    {
+        return $actor->can('ai.chat.use') && $conversation->user_id === $actor->id;
     }
 }

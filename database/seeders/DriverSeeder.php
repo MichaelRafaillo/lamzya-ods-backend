@@ -34,7 +34,7 @@ class DriverSeeder extends Seeder
         $password = Hash::make('password');
 
         foreach (self::DRIVERS as $driver) {
-            User::query()->updateOrCreate(
+            $user = User::query()->updateOrCreate(
                 ['username' => $driver['username']],
                 [
                     'name' => $driver['name'],
@@ -46,6 +46,7 @@ class DriverSeeder extends Seeder
                     'email_verified_at' => now(),
                 ],
             );
+            $user->syncRoles(['driver']);
         }
 
         $this->command?->info('Seeded '.count(self::DRIVERS).' drivers (password: password).');

@@ -27,6 +27,7 @@ class ProductResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
+            'brand' => $this->brand,
             'collection_ids' => $this->whenLoaded(
                 'collections',
                 fn () => $this->collections->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),

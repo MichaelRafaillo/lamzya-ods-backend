@@ -45,6 +45,11 @@ SQL;
                 'description' => 'Customers with an abandoned checkout in the last 30 days.',
                 'query_text' => self::DEFAULT_SHOW."\nWHERE abandoned_checkouts_last_days = 30",
             ],
+            [
+                'name' => 'High spenders (EGP 3,000+)',
+                'description' => 'Customers who spent 3,000 EGP or more.',
+                'query_text' => self::DEFAULT_SHOW."\nWHERE amount_spent >= 3000",
+            ],
         ];
 
         foreach ($segments as $data) {

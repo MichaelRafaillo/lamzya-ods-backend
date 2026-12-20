@@ -11,26 +11,26 @@ class CollectionPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canViewCatalog();
+        return $actor->can('collections.view');
     }
 
     public function view(User $actor, Collection $collection): bool
     {
-        return $actor->canViewCatalog();
+        return $actor->can('collections.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->can('collections.create');
     }
 
     public function update(User $actor, Collection $collection): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->can('collections.update');
     }
 
     public function delete(User $actor, Collection $collection): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->can('collections.delete');
     }
 }

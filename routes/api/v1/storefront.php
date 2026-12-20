@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Storefront\StorefrontCollectionController;
 use App\Http\Controllers\Api\Storefront\StorefrontCheckoutController;
 use App\Http\Controllers\Api\Storefront\StorefrontCmsController;
 use App\Http\Controllers\Api\Storefront\StorefrontHealthController;
+use App\Http\Controllers\Api\Storefront\StorefrontPixelController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:api-storefront')->group(function (): void {
@@ -77,4 +78,11 @@ Route::middleware('throttle:api-storefront')->group(function (): void {
     Route::get('/orders/{number}', [StorefrontCheckoutController::class, 'showOrder'])
         ->whereNumber('number')
         ->name('orders.show');
+
+    Route::get('/sales-channels/meta/pixel', [StorefrontPixelController::class, 'metaPixel'])
+        ->name('sales-channels.meta.pixel');
+    Route::get('/sales-channels/google/tag', [StorefrontPixelController::class, 'googleTag'])
+        ->name('sales-channels.google.tag');
+    Route::get('/sales-channels/tiktok/pixel', [StorefrontPixelController::class, 'tiktokPixel'])
+        ->name('sales-channels.tiktok.pixel');
 });

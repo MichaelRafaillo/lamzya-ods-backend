@@ -10,7 +10,7 @@ class StoreAiMessageRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessStaffApp() === true;
+        return $this->user()?->can('ai.chat.use') === true;
     }
 
     /**

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Services\Analytics\AnalyticsReportService;
 use App\Services\Analytics\AnalyticsService;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +21,7 @@ class AnalyticsController extends Controller
 
     public function overview(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Order::class);
+        abort_unless($request->user()?->can('analytics.view') === true, 403);
 
         $startDate = (string) ($request->query('start_date') ?: $request->query('date') ?: now()->toDateString());
         $endDate = (string) ($request->query('end_date') ?: $startDate);
@@ -32,9 +31,9 @@ class AnalyticsController extends Controller
         ]);
     }
 
-    public function reports(): JsonResponse
+    public function reports(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Order::class);
+        abort_unless($request->user()?->can('analytics.view') === true, 403);
 
         return response()->json([
             'data' => $this->reports->catalog(),
@@ -43,7 +42,7 @@ class AnalyticsController extends Controller
 
     public function report(Request $request, string $report): JsonResponse
     {
-        $this->authorize('viewAny', Order::class);
+        abort_unless($request->user()?->can('analytics.view') === true, 403);
 
         $startDate = (string) ($request->query('start_date') ?: $request->query('date') ?: now()->toDateString());
         $endDate = (string) ($request->query('end_date') ?: $startDate);

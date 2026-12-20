@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AbandonedCheckout\UpdateAbandonedCheckoutNoteRequest;
 use App\Http\Resources\AbandonedCheckoutResource;
-use App\Models\Order;
 use App\Services\Checkout\AbandonedCheckoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +20,7 @@ class AbandonedCheckoutController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
-        $this->authorize('viewAny', Order::class);
+        $this->authorizeAbility('abandoned_checkouts.view');
 
         $checkouts = $this->abandonedCheckouts->list($request->only([
             'search',
@@ -36,7 +35,7 @@ class AbandonedCheckoutController extends Controller
 
     public function show(int $abandoned_checkout): AbandonedCheckoutResource
     {
-        $this->authorize('viewAny', Order::class);
+        $this->authorizeAbility('abandoned_checkouts.view');
 
         $cart = $this->abandonedCheckouts->findForAdmin($abandoned_checkout);
 
@@ -59,7 +58,7 @@ class AbandonedCheckoutController extends Controller
 
     public function sendRecovery(Request $request, int $abandoned_checkout): JsonResponse
     {
-        $this->authorize('create', Order::class);
+        $this->authorizeAbility('abandoned_checkouts.manage');
 
         $cart = $this->abandonedCheckouts->findForAdmin($abandoned_checkout);
         $this->abandonedCheckouts->sendRecovery($cart);
@@ -73,5 +72,10 @@ class AbandonedCheckoutController extends Controller
                 'items.variant.images',
             ]), true))->resolve(),
         ]);
+    }
+
+    private function authorizeAbility(string $permission): void
+    {
+        abort_unless(request()->user()?->can($permission) === true, 403);
     }
 }

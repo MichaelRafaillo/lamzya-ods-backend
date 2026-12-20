@@ -22,6 +22,7 @@ class Product extends Model
         'name',
         'slug',
         'description',
+        'brand',
         'status',
         'meta_title',
         'meta_description',

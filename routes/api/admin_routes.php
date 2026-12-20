@@ -22,8 +22,19 @@ use App\Http\Controllers\Api\InventoryPurchaseController;
 use App\Http\Controllers\Api\InventoryStockController;
 use App\Http\Controllers\Api\InventoryTransferController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductVariantController;
+use App\Http\Controllers\Api\RbacAuditLogController;
+use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelAssetController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelCatalogController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelCredentialController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelDiagnosticsController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelOAuthController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelProductController;
+use App\Http\Controllers\Api\SalesChannels\SalesChannelTrackingController;
 use App\Http\Controllers\Api\ShippingRateController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
@@ -41,7 +52,12 @@ Route::prefix('auth')->as('auth.')->group(function (): void {
 });
 
 Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(function (): void {
-    Route::get('/roles', [UserController::class, 'roles'])->name('roles.index');
+    Route::get('/role-options', [UserController::class, 'roles'])->name('role-options.index');
+
+    Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+    Route::get('rbac-audit-logs', [RbacAuditLogController::class, 'index'])->name('rbac-audit-logs.index');
+    Route::post('roles/{role}/duplicate', [RoleController::class, 'duplicate'])->name('roles.duplicate');
+    Route::apiResource('roles', RoleController::class);
 
     Route::get('collections/options', [CollectionController::class, 'options'])->name('collections.options');
     Route::post('collections/preview-count', [CollectionController::class, 'previewCount'])->name('collections.preview-count');
@@ -116,6 +132,8 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(functi
     Route::apiResource('products', ProductController::class);
     Route::post('products/{product}', [ProductController::class, 'updateViaPost'])->name('products.update-via-post');
 
+    Route::get('users/{user}/permissions', [UserController::class, 'effectivePermissions'])
+        ->name('users.permissions');
     Route::apiResource('users', UserController::class);
     // POST supports multipart avatar uploads (PHP does not populate files on PUT).
     Route::post('users/{user}', [UserController::class, 'update'])->name('users.update-via-post');
@@ -142,4 +160,52 @@ Route::middleware(['auth:sanctum', 'staff', 'throttle:api-admin'])->group(functi
         ->middleware('throttle:ai-chat')
         ->whereNumber('ai_conversation')
         ->name('ai.conversations.messages.store');
+
+    // Sales Channels
+    Route::prefix('sales-channels')->as('sales-channels.')->group(function (): void {
+        Route::get('/', [SalesChannelController::class, 'index'])->name('index');
+        Route::get('/{providerKey}', [SalesChannelController::class, 'show'])->name('show');
+
+        Route::put('/{providerKey}/credentials', [SalesChannelCredentialController::class, 'update'])
+            ->name('credentials.update');
+
+        Route::post('/{providerKey}/oauth/start', [SalesChannelOAuthController::class, 'start'])
+            ->name('oauth.start');
+        Route::post('/{providerKey}/disconnect', [SalesChannelOAuthController::class, 'disconnect'])
+            ->name('disconnect');
+
+        Route::get('/{providerKey}/assets', [SalesChannelAssetController::class, 'index'])->name('assets.index');
+        Route::post('/{providerKey}/assets/select', [SalesChannelAssetController::class, 'select'])
+            ->name('assets.select');
+
+        Route::post('/{providerKey}/catalog/sync', [SalesChannelCatalogController::class, 'sync'])
+            ->name('catalog.sync');
+        Route::get('/{providerKey}/catalog/sync-runs', [SalesChannelCatalogController::class, 'syncRuns'])
+            ->name('catalog.sync-runs');
+
+        Route::get('/{providerKey}/products', [SalesChannelProductController::class, 'index'])
+            ->name('products.index');
+        Route::post('/{providerKey}/products/bulk-publish', [SalesChannelProductController::class, 'bulkPublish'])
+            ->name('products.bulk-publish');
+        Route::post('/{providerKey}/products/bulk-exclude', [SalesChannelProductController::class, 'bulkExclude'])
+            ->name('products.bulk-exclude');
+        Route::post('/{providerKey}/products/retry-failed', [SalesChannelProductController::class, 'retryFailed'])
+            ->name('products.retry-failed');
+        Route::get('/{providerKey}/products/{product}/override', [SalesChannelProductController::class, 'showOverride'])
+            ->name('products.override.show');
+        Route::put('/{providerKey}/products/{product}/override', [SalesChannelProductController::class, 'upsertOverride'])
+            ->name('products.override.update');
+        Route::delete('/{providerKey}/products/{product}/override', [SalesChannelProductController::class, 'deleteOverride'])
+            ->name('products.override.destroy');
+
+        Route::get('/{providerKey}/tracking', [SalesChannelTrackingController::class, 'show'])
+            ->name('tracking.show');
+        Route::put('/{providerKey}/tracking', [SalesChannelTrackingController::class, 'update'])
+            ->name('tracking.update');
+        Route::post('/{providerKey}/tracking/test-event', [SalesChannelTrackingController::class, 'testEvent'])
+            ->name('tracking.test-event');
+
+        Route::get('/{providerKey}/diagnostics', [SalesChannelDiagnosticsController::class, 'index'])
+            ->name('diagnostics.index');
+    });
 });

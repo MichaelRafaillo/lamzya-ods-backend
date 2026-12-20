@@ -104,7 +104,7 @@ class AiChatService
             throw new AiException('Conversation not found.', 404);
         }
 
-        if (! $user->canAccessStaffApp()) {
+        if (! $user->can('ai.chat.use')) {
             throw new AiException('Forbidden: staff access required.', 403);
         }
 
@@ -138,7 +138,7 @@ class AiChatService
             throw new AiException('Conversation not found.', 404);
         }
 
-        if (! $user->canAccessStaffApp()) {
+        if (! $user->can('ai.chat.use')) {
             throw new AiException('Forbidden: staff access required.', 403);
         }
 

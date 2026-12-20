@@ -21,6 +21,7 @@ use App\Services\Cart\CartService;
 use App\Services\Orders\OrderInventoryService;
 use App\Services\Orders\OrderLifecycleService;
 use App\Services\Orders\OrderService;
+use App\Services\SalesChannels\Tracking\CommerceEventBus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +37,7 @@ class CheckoutService
         private readonly OrderLifecycleService $lifecycleService,
         private readonly AnalyticsIngestionService $analyticsIngestion,
         private readonly AbandonedCheckoutService $abandonedCheckouts,
+        private readonly CommerceEventBus $commerceEventBus,
     ) {}
 
     /**
@@ -343,6 +345,11 @@ class CheckoutService
                 isset($payload['analytics_session_id']) ? (string) $payload['analytics_session_id'] : null,
                 $cartToken,
             );
+
+            $purchaseEventId = isset($payload['analytics_event_id'])
+                ? (string) $payload['analytics_event_id']
+                : null;
+            $this->commerceEventBus->emitPurchase($refreshed, $purchaseEventId);
 
             return $refreshed;
         });

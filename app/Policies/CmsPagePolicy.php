@@ -11,26 +11,26 @@ class CmsPagePolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canViewCatalog();
+        return $actor->can('cms.view');
     }
 
-    public function view(User $actor, CmsPage $page): bool
+    public function view(User $actor, CmsPage $cmsPage): bool
     {
-        return $actor->canViewCatalog();
+        return $actor->can('cms.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->can('cms.create');
     }
 
-    public function update(User $actor, CmsPage $page): bool
+    public function update(User $actor, CmsPage $cmsPage): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->canAny(['cms.update', 'cms.customize']);
     }
 
-    public function delete(User $actor, CmsPage $page): bool
+    public function delete(User $actor, CmsPage $cmsPage): bool
     {
-        return $actor->canManageCatalog();
+        return $actor->can('cms.delete');
     }
 }

@@ -18,17 +18,17 @@ class CustomerFactory extends Factory
      */
     public function definition(): array
     {
-        $firstName = fake()->firstName();
-        $lastName = fake()->lastName();
+        $firstName = fake()->randomElement(['Nour', 'Farida', 'Youssef', 'Mariam', 'Omar', 'Salma', 'Laila', 'Karim', 'Dina', 'Hana']);
+        $lastName = fake()->randomElement(['Hassan', 'Kamal', 'Adel', 'Fathy', 'Ibrahim', 'Mostafa', 'Nabil', 'Samir']);
 
         return [
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => fake()->unique()->safeEmail(),
             'email_marketing_state' => fake()->randomElement(EmailMarketingState::cases()),
-            'phone' => '+1'.fake()->numerify('##########'),
+            'phone' => '+2010'.fake()->numerify('#######'),
             'image_url' => 'https://i.pravatar.cc/150?u='.urlencode($firstName.$lastName),
-            'tags' => fake()->boolean(40) ? fake()->randomElements(['vip', 'wholesale', 'newsletter', 'local'], fake()->numberBetween(1, 2)) : [],
+            'tags' => fake()->boolean(40) ? fake()->randomElements(['vip', 'wholesale', 'newsletter', 'repeat'], fake()->numberBetween(1, 2)) : [],
         ];
     }
 }

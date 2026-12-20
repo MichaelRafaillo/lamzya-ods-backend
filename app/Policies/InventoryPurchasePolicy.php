@@ -11,31 +11,36 @@ class InventoryPurchasePolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventory_purchases.view');
     }
 
     public function view(User $actor, InventoryPurchase $inventoryPurchase): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventory_purchases.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_purchases.create');
     }
 
     public function update(User $actor, InventoryPurchase $inventoryPurchase): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_purchases.update');
+    }
+
+    public function delete(User $actor, InventoryPurchase $inventoryPurchase): bool
+    {
+        return $actor->can('inventory_purchases.cancel');
     }
 
     public function receive(User $actor, InventoryPurchase $inventoryPurchase): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_purchases.receive');
     }
 
     public function cancel(User $actor, InventoryPurchase $inventoryPurchase): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_purchases.cancel');
     }
 }

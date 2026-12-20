@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Enums\OrderPaymentMethod;
+use App\Enums\OrderShipmentMethod;
+use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\AppLog;
 use App\Models\Customer;
@@ -19,31 +22,16 @@ use Illuminate\Support\Facades\Schema;
 
 class OrderSeeder extends Seeder
 {
-    private const ORDER_COUNT = 56;
-
-    /**
-     * @var list<array{city: string, province: string, address1: string}>
-     */
-    private const ADDRESSES = [
-        ['city' => 'Cairo', 'province' => 'Cairo', 'address1' => '12 Nile Street'],
-        ['city' => 'Nasr City', 'province' => 'Cairo', 'address1' => '88 Abbas El Akkad'],
-        ['city' => 'Maadi', 'province' => 'Cairo', 'address1' => '3 Corniche El Maadi'],
-        ['city' => 'Heliopolis', 'province' => 'Cairo', 'address1' => '14 Hegaz St'],
-        ['city' => 'Giza', 'province' => 'Giza', 'address1' => '5 Zamalek Rd'],
-        ['city' => 'Dokki', 'province' => 'Giza', 'address1' => '22 Tahrir Sq'],
-        ['city' => '6th of October', 'province' => 'Giza', 'address1' => '7 Mehwar Central'],
-        ['city' => 'New Cairo', 'province' => 'Cairo', 'address1' => '90 South 90 St'],
-        ['city' => 'Mohandessin', 'province' => 'Giza', 'address1' => '15 Gameat El Dowal'],
-        ['city' => 'Shubra', 'province' => 'Cairo', 'address1' => '41 Khalafawy St'],
-    ];
+    private const ORDER_COUNT = 72;
 
     public function run(): void
     {
         $this->clearOrders();
 
         $service = app(OrderService::class);
-        $actor = User::query()->where('role', UserRole::Administrator)->first()
-            ?? User::query()->first();
+        $actor = User::query()->where('username', 'admin')->first()
+            ?? User::query()->where('role', UserRole::Administrator)->first();
+        $drivers = User::query()->where('role', UserRole::Driver)->orderBy('id')->get();
 
         if (! $actor) {
             $this->command?->warn('No users found — skipping order seed.');
@@ -51,8 +39,8 @@ class OrderSeeder extends Seeder
             return;
         }
 
-        $customers = Customer::query()->orderBy('id')->get();
-        $variants = ProductVariant::query()->with('product')->orderBy('id')->get();
+        $customers = Customer::query()->with('addresses')->orderBy('id')->get();
+        $variants = ProductVariant::query()->with('product')->where('status', 'active')->orderBy('id')->get();
 
         if ($customers->isEmpty() || $variants->isEmpty()) {
             $this->command?->warn('Need customers and product variants — skipping order seed.');
@@ -60,52 +48,63 @@ class OrderSeeder extends Seeder
             return;
         }
 
-        $now = Carbon::parse('2026-08-02 18:00:00', config('app.timezone'));
-        $weekStart = $now->copy()->subDays(6)->startOfDay();
-
-        $created = 0;
+        $now = now();
+        $windowStart = $now->copy()->subDays(29)->startOfDay();
 
         for ($i = 0; $i < self::ORDER_COUNT; $i++) {
             $customer = $customers[$i % $customers->count()];
             $variant = $variants[$i % $variants->count()];
-            $address = self::ADDRESSES[$i % count(self::ADDRESSES)];
+            $second = $variants[($i + 7) % $variants->count()];
+            $address = $customer->addresses->first();
 
-            // Spread evenly across the last 7 days (week ago → today).
-            $dayOffset = (int) floor($i / (self::ORDER_COUNT / 7));
-            $dayOffset = min($dayOffset, 6);
-            $orderedAt = $weekStart->copy()
+            $dayOffset = (int) floor($i / (self::ORDER_COUNT / 30));
+            $dayOffset = min($dayOffset, 29);
+            $orderedAt = $windowStart->copy()
                 ->addDays($dayOffset)
-                ->addHours(9 + ($i % 8))
-                ->addMinutes(($i * 7) % 60);
+                ->addHours(10 + ($i % 9))
+                ->addMinutes(($i * 11) % 60);
 
-            $qty = 1 + ($i % 3);
-            $shipping = [0, 30, 40, 50, 60][$i % 5];
+            $qty = 1 + ($i % 2);
+            $inHouse = in_array($address?->zone_code, ['C', 'GZ'], true);
+            $shipping = $inHouse ? 45 : 70;
+
+            $items = [[
+                'variant_id' => $variant->id,
+                'quantity' => $qty,
+                'unit_price' => $variant->selling_price,
+            ]];
+            if ($i % 4 === 0 && $second->id !== $variant->id) {
+                $items[] = [
+                    'variant_id' => $second->id,
+                    'quantity' => 1,
+                    'unit_price' => $second->selling_price,
+                ];
+            }
 
             $order = $service->create([
                 'customer_id' => $customer->id,
                 'ordered_at' => $orderedAt->toDateTimeString(),
                 'total_shipping' => $shipping,
-                'total_discounts' => $i % 7 === 0 ? 25 : 0,
-                'note' => 'Seeded new order for cycle testing ('.($i + 1).'/'.self::ORDER_COUNT.')',
-                'tags' => ['seed', 'new', 'cycle-test'],
-                'items' => [[
-                    'variant_id' => $variant->id,
-                    'quantity' => $qty,
-                    'unit_price' => $variant->selling_price,
-                ]],
+                'total_discounts' => $i % 9 === 0 ? 80 : 0,
+                'discount_code' => $i % 9 === 0 ? 'WELCOME10' : null,
+                'note' => $i % 6 === 0 ? 'Please gift wrap — birthday.' : null,
+                'tags' => $i % 6 === 0 ? ['gift'] : ['web'],
+                'items' => $items,
                 'shipping_address' => [
-                    'first_name' => $customer->first_name ?? 'Guest',
-                    'last_name' => $customer->last_name ?? 'Customer',
-                    'address1' => $address['address1'],
-                    'city' => $address['city'],
-                    'province' => $address['province'],
+                    'first_name' => $customer->first_name,
+                    'last_name' => $customer->last_name,
+                    'address1' => $address?->address1 ?? 'Cairo',
+                    'city' => $address?->city ?? 'Cairo',
+                    'province' => $address?->province ?? 'Cairo',
                     'territory_code' => 'EG',
+                    'zone_code' => $address?->zone_code ?? 'C',
                     'country' => 'Egypt',
-                    'phone' => $customer->phone ?? '+2010'.str_pad((string) (1000000 + $i), 7, '0', STR_PAD_LEFT),
+                    'phone' => $customer->phone,
                 ],
             ], $actor);
 
-            // Align created_at with ordered_at so lists/trends feel realistic.
+            $this->advance($service, $order, $actor, $drivers, $i, $inHouse, $orderedAt);
+
             DB::table('orders')->where('id', $order->id)->update([
                 'created_at' => $orderedAt,
                 'updated_at' => $orderedAt,
@@ -117,11 +116,100 @@ class OrderSeeder extends Seeder
                     'created_at' => $orderedAt,
                     'updated_at' => $orderedAt,
                 ]);
-
-            $created++;
         }
 
-        $this->command?->info("Cleared previous orders and seeded {$created} New orders ({$weekStart->toDateString()} → {$now->toDateString()}).");
+        $this->command?->info('Seeded '.self::ORDER_COUNT.' jewelry orders across the last 30 days.');
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, User>  $drivers
+     */
+    private function advance(
+        OrderService $service,
+        Order $order,
+        User $actor,
+        $drivers,
+        int $index,
+        bool $inHouse,
+        Carbon $orderedAt,
+    ): void {
+        $bucket = $index % 10;
+        $driver = $drivers->isNotEmpty() ? $drivers[$index % $drivers->count()] : null;
+
+        $confirmPayload = [
+            'delivery_date' => $orderedAt->copy()->addDays($inHouse ? 1 : 3)->toDateString(),
+            'shipment_method' => $inHouse && $driver
+                ? OrderShipmentMethod::InHouse->value
+                : OrderShipmentMethod::Bosta->value,
+            'payment_method' => $inHouse
+                ? OrderPaymentMethod::Cash->value
+                : OrderPaymentMethod::BostaCod->value,
+        ];
+
+        if ($confirmPayload['shipment_method'] === OrderShipmentMethod::InHouse->value) {
+            $confirmPayload['driver_user_id'] = $driver?->id;
+        } else {
+            $confirmPayload['bosta_tracking_number'] = 'BST'.str_pad((string) (880000 + $index), 8, '0', STR_PAD_LEFT);
+        }
+
+        try {
+            if ($bucket === 0) {
+                $service->transitionStatus($order, OrderStatus::OnHold, $actor, 'Waiting on customer size confirmation.');
+
+                return;
+            }
+            if ($bucket === 1) {
+                $service->transitionStatus($order, OrderStatus::NoAnswer, $actor, 'CX called twice — no answer.');
+
+                return;
+            }
+            if ($bucket === 2) {
+                $service->transitionStatus($order, OrderStatus::CancelledOnConfirmation, $actor, 'Customer cancelled before packing.');
+
+                return;
+            }
+            if ($bucket === 3) {
+                return; // still New
+            }
+
+            $service->transitionStatus($order->refresh(), OrderStatus::Confirmed, $actor, 'Confirmed by CX.', $confirmPayload);
+
+            if ($bucket === 4) {
+                return;
+            }
+
+            $service->transitionStatus($order->refresh(), OrderStatus::Packaged, $actor, 'Packed in Lamzya pouch.');
+
+            if ($bucket === 5) {
+                return;
+            }
+
+            $service->transitionStatus($order->refresh(), OrderStatus::Fulfilled, $actor, 'Handed to courier.', $confirmPayload);
+
+            if ($bucket === 6) {
+                return;
+            }
+
+            if ($bucket === 7) {
+                $service->transitionStatus($order->refresh(), OrderStatus::CancelledInDelivery, $actor, 'Customer refused at the door.');
+
+                return;
+            }
+
+            $paidPayload = [
+                'payment_method' => $confirmPayload['payment_method'],
+            ];
+            if ($confirmPayload['payment_method'] === OrderPaymentMethod::BostaCod->value) {
+                $paidPayload['bosta_cod_collected'] = true;
+            }
+            $service->transitionStatus($order->refresh(), OrderStatus::Paid, $actor, 'Collected.', $paidPayload);
+            $service->updateFeedback($order->refresh(), [
+                'feedback_status' => $index % 2 === 0 ? 'positive' : 'no_answer',
+                'feedback_note' => $index % 2 === 0 ? 'Loved the finish and packaging.' : null,
+            ]);
+        } catch (\Throwable $e) {
+            $this->command?->warn('Order '.$order->id.' lifecycle skipped: '.$e->getMessage());
+        }
     }
 
     private function clearOrders(): void
@@ -134,17 +222,14 @@ class OrderSeeder extends Seeder
 
         Schema::enableForeignKeyConstraints();
 
-        // Reset auto-increment so new seeds start clean (MySQL / SQLite).
         $driver = DB::getDriverName();
         if ($driver === 'mysql') {
             DB::statement('ALTER TABLE orders AUTO_INCREMENT = 1');
             DB::statement('ALTER TABLE order_items AUTO_INCREMENT = 1');
-            DB::statement('ALTER TABLE app_logs AUTO_INCREMENT = 1');
         } elseif ($driver === 'sqlite') {
             DB::table('sqlite_sequence')->whereIn('name', [
                 'orders',
                 'order_items',
-                'app_logs',
             ])->delete();
         }
     }

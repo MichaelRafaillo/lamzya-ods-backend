@@ -15,6 +15,23 @@ class UserFactory extends Factory
 {
     protected static ?string $password;
 
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            $role = $user->role instanceof UserRole
+                ? $user->role->value
+                : (string) ($user->getRawOriginal('role') ?? '');
+
+            if ($role !== '' && ! $user->hasRole($role)) {
+                try {
+                    $user->syncRoles([$role]);
+                } catch (\Throwable) {
+                    // Roles may not be seeded yet in isolated contexts.
+                }
+            }
+        });
+    }
+
     /**
      * @return array<string, mixed>
      */

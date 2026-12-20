@@ -11,26 +11,26 @@ class InventoryPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventories.view');
     }
 
     public function view(User $actor, Inventory $inventory): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventories.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventories.create');
     }
 
     public function update(User $actor, Inventory $inventory): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventories.update');
     }
 
     public function delete(User $actor, Inventory $inventory): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventories.delete');
     }
 }

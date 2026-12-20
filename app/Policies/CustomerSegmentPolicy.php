@@ -11,26 +11,26 @@ class CustomerSegmentPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canViewCustomers();
+        return $actor->can('segments.view');
     }
 
     public function view(User $actor, CustomerSegment $customerSegment): bool
     {
-        return $actor->canViewCustomers();
+        return $actor->can('segments.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageCustomers();
+        return $actor->can('segments.create');
     }
 
     public function update(User $actor, CustomerSegment $customerSegment): bool
     {
-        return $actor->canManageCustomers();
+        return $actor->can('segments.update');
     }
 
     public function delete(User $actor, CustomerSegment $customerSegment): bool
     {
-        return $actor->canManageCustomers();
+        return $actor->can('segments.delete');
     }
 }

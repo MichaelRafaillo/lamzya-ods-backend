@@ -55,8 +55,8 @@ class PhaseOneArchitectureTest extends TestCase
         ]);
 
         // Unauthenticated requests are rejected on both v1/admin and legacy /api
-        $this->getJson('/api/v1/admin/roles')->assertUnauthorized();
-        $this->getJson('/api/roles')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/role-options')->assertUnauthorized();
+        $this->getJson('/api/role-options')->assertUnauthorized();
 
         // Login works on /api/v1/admin/auth/login
         $login = $this->postJson('/api/v1/admin/auth/login', [
@@ -70,8 +70,8 @@ class PhaseOneArchitectureTest extends TestCase
 
         Sanctum::actingAs($admin);
 
-        $v1Roles = $this->getJson('/api/v1/admin/roles')->assertOk()->json('data');
-        $legacyRoles = $this->getJson('/api/roles')->assertOk()->json('data');
+        $v1Roles = $this->getJson('/api/v1/admin/role-options')->assertOk()->json('data');
+        $legacyRoles = $this->getJson('/api/role-options')->assertOk()->json('data');
 
         $this->assertSame($legacyRoles, $v1Roles);
         $this->assertNotEmpty($v1Roles);

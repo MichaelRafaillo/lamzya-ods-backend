@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\User;
 
-use App\Enums\UserRole;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,6 +28,12 @@ class UpdateUserRequest extends FormRequest
         /** @var User $user */
         $user = $this->route('user');
 
+        $activeRoles = Role::query()
+            ->where('guard_name', 'web')
+            ->where('is_active', true)
+            ->pluck('name')
+            ->all();
+
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'username' => [
@@ -47,7 +53,9 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
             'password' => ['nullable', 'confirmed', Password::defaults()],
-            'role' => ['sometimes', 'required', Rule::enum(UserRole::class)],
+            'role' => ['sometimes', 'required_without:roles', 'string', Rule::in($activeRoles)],
+            'roles' => ['sometimes', 'required_without:role', 'array', 'min:1'],
+            'roles.*' => ['string', Rule::in($activeRoles)],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'is_active' => ['sometimes', 'boolean'],
         ];

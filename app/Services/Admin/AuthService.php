@@ -32,6 +32,7 @@ class AuthService
         }
 
         $token = $user->createToken($deviceName ?: 'api-token', ['staff'])->plainTextToken;
+        $user->load('roles');
 
         return [
             'user' => $user,

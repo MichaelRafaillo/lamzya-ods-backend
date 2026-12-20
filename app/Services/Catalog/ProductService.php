@@ -13,6 +13,7 @@ use App\Models\ProductOptionValue;
 use App\Models\ProductVariant;
 use App\Services\Admin\AppLogService;
 use App\Services\Inventory\InventoryStockService;
+use App\Services\SalesChannels\Catalog\ProductChangeSyncDispatcher;
 use App\Support\MediaStorage;
 use App\Support\SlugGenerator;
 use App\Support\StorefrontInvalidator;
@@ -28,6 +29,7 @@ class ProductService
         private readonly InventoryStockService $inventoryStockService,
         private readonly AppLogService $appLogs,
         private readonly CollectionMembershipService $collectionMembership,
+        private readonly ProductChangeSyncDispatcher $channelSyncDispatcher,
     ) {}
 
     /**
@@ -86,6 +88,7 @@ class ProductService
                 'name',
                 'slug',
                 'description',
+                'brand',
                 'status',
                 'meta_title',
                 'meta_description',
@@ -108,6 +111,7 @@ class ProductService
 
             $loaded = $this->loadFull($product);
             $this->invalidateStorefrontForProduct($loaded);
+            $this->channelSyncDispatcher->queueForProduct($loaded);
 
             return $loaded;
         });
@@ -130,6 +134,7 @@ class ProductService
                 'name',
                 'slug',
                 'description',
+                'brand',
                 'status',
                 'meta_title',
                 'meta_description',
@@ -154,6 +159,7 @@ class ProductService
 
             $loaded = $this->loadFull($product->refresh());
             $this->invalidateStorefrontForProduct($loaded, $previousSlug);
+            $this->channelSyncDispatcher->queueForProduct($loaded);
 
             return $loaded;
         });

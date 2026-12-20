@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Services\Admin\DashboardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,7 @@ class DashboardController extends Controller
 
     public function daily(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Order::class);
+        abort_unless($request->user()?->can('dashboard.view') === true, 403);
 
         $data = $request->validate([
             'start_date' => ['nullable', 'date', 'required_with:end_date'],

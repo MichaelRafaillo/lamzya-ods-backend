@@ -10,7 +10,7 @@ class UpdateAbandonedCheckoutNoteRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canManageOrders() ?? false;
+        return $this->user()?->can('abandoned_checkouts.manage') ?? false;
     }
 
     /**

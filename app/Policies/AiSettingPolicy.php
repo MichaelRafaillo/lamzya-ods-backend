@@ -11,21 +11,21 @@ class AiSettingPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->isAdministrator();
+        return $actor->can('ai.settings.manage');
     }
 
     public function view(User $actor, AiSetting $aiSetting): bool
     {
-        return $actor->isAdministrator();
+        return $actor->can('ai.settings.manage');
     }
 
-    public function update(User $actor, AiSetting $aiSetting): bool
+    public function create(User $actor): bool
     {
-        return $actor->isAdministrator();
+        return $actor->can('ai.settings.manage');
     }
 
-    public function test(User $actor, AiSetting $aiSetting): bool
+    public function update(User $actor, ?AiSetting $aiSetting = null): bool
     {
-        return $actor->isAdministrator();
+        return $actor->can('ai.settings.manage');
     }
 }

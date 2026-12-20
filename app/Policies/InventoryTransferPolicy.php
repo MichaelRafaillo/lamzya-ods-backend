@@ -11,36 +11,36 @@ class InventoryTransferPolicy
 {
     public function viewAny(User $actor): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventory_transfers.view');
     }
 
     public function view(User $actor, InventoryTransfer $inventoryTransfer): bool
     {
-        return $actor->canManageInventory() || $actor->canViewCatalog();
+        return $actor->can('inventory_transfers.view');
     }
 
     public function create(User $actor): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_transfers.create');
     }
 
     public function update(User $actor, InventoryTransfer $inventoryTransfer): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_transfers.update');
     }
 
     public function delete(User $actor, InventoryTransfer $inventoryTransfer): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_transfers.cancel');
     }
 
     public function approve(User $actor, InventoryTransfer $inventoryTransfer): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_transfers.approve');
     }
 
     public function cancel(User $actor, InventoryTransfer $inventoryTransfer): bool
     {
-        return $actor->canManageInventory();
+        return $actor->can('inventory_transfers.cancel');
     }
 }

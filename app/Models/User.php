@@ -12,11 +12,17 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
+    /**
+     * Spatie permission guard (Sanctum API tokens still authenticate this model).
+     */
+    protected string $guard_name = 'web';
 
     /**
      * @var list<string>
@@ -66,6 +72,46 @@ class User extends Authenticatable
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::created(function (User $user): void {
+            $legacy = $user->getAttributes()['role'] ?? $user->getRawOriginal('role');
+            if ($legacy instanceof \BackedEnum) {
+                $legacy = $legacy->value;
+            }
+
+            if (! is_string($legacy) || $legacy === '') {
+                return;
+            }
+
+            if ($user->hasRole($legacy)) {
+                return;
+            }
+
+            try {
+                // Defer until the create transaction finishes (tests/seeders wrap creates).
+                $assign = static function () use ($user, $legacy): void {
+                    if (! $user->hasRole($legacy)) {
+                        $user->assignRole($legacy);
+                    }
+                };
+
+                if (\Illuminate\Support\Facades\DB::transactionLevel() > 0) {
+                    \Illuminate\Support\Facades\DB::afterCommit($assign);
+                } else {
+                    $assign();
+                }
+            } catch (\Throwable $exception) {
+                // Permission tables / roles may not exist yet during early migrations.
+                logger()->warning('User role backfill failed', [
+                    'user_id' => $user->id,
+                    'role' => $legacy,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        });
+    }
+
     protected function avatarUrl(): Attribute
     {
         return Attribute::get(fn (): ?string => MediaStorage::url($this->avatar));
@@ -73,69 +119,107 @@ class User extends Authenticatable
 
     public function isAdministrator(): bool
     {
-        return $this->role === UserRole::Administrator;
+        return $this->hasRole('administrator');
     }
 
     public function isModerator(): bool
     {
-        return $this->role === UserRole::Moderator;
+        return $this->hasRole('moderator');
     }
 
     public function canManageUsers(): bool
     {
-        return in_array($this->role, [UserRole::Administrator, UserRole::Moderator], true);
+        return $this->canAny(['users.view', 'users.update', 'users.create', 'users.delete']);
     }
 
     public function canManageCatalog(): bool
     {
-        return in_array($this->role, [
-            UserRole::Administrator,
-            UserRole::Moderator,
-            UserRole::Editor,
-        ], true);
+        return $this->canAny([
+            'products.create',
+            'products.update',
+            'products.delete',
+            'collections.create',
+            'collections.update',
+            'collections.delete',
+            'cms.create',
+            'cms.update',
+            'cms.delete',
+            'cms.customize',
+            'discounts.create',
+            'discounts.update',
+            'discounts.delete',
+            'shipping_rates.create',
+            'shipping_rates.update',
+            'shipping_rates.delete',
+        ]);
     }
 
     public function canManageInventory(): bool
     {
-        return in_array($this->role, [
-            UserRole::Administrator,
-            UserRole::Moderator,
-            UserRole::InventoryUser,
-        ], true);
+        return $this->canAny([
+            'inventories.create',
+            'inventories.update',
+            'inventories.delete',
+            'inventory_transfers.create',
+            'inventory_transfers.update',
+            'inventory_transfers.approve',
+            'inventory_purchases.create',
+            'inventory_purchases.update',
+            'inventory_purchases.receive',
+        ]);
     }
 
     public function canViewCatalog(): bool
     {
-        return $this->canManageCatalog() || $this->role === UserRole::InventoryUser;
+        return $this->canAny([
+            'products.view',
+            'collections.view',
+            'cms.view',
+            'discounts.view',
+            'shipping_rates.view',
+        ]) || $this->canManageCatalog();
     }
 
     public function canManageCustomers(): bool
     {
-        return $this->canManageCatalog();
+        return $this->canAny([
+            'customers.create',
+            'customers.update',
+            'customers.delete',
+        ]);
     }
 
     public function canViewCustomers(): bool
     {
-        return $this->canViewCatalog();
+        return $this->can('customers.view') || $this->canManageCustomers();
     }
 
     public function canManageOrders(): bool
     {
-        return $this->canManageCatalog();
+        return $this->canAny([
+            'orders.create',
+            'orders.update',
+            'orders.assign_driver',
+            'orders.update_status',
+            'orders.update_payment',
+        ]);
     }
 
     public function canViewOrders(): bool
     {
-        return $this->canViewCatalog() || $this->role === UserRole::Driver;
+        return $this->can('orders.view') || $this->canManageOrders();
     }
 
+    /**
+     * Exclusive driver shell: has driver role and no staff dashboard access.
+     */
     public function isDriver(): bool
     {
-        return $this->role === UserRole::Driver;
+        return $this->hasRole('driver') && ! $this->canAccessStaffApp();
     }
 
     public function canAccessStaffApp(): bool
     {
-        return ! $this->isDriver();
+        return $this->can('dashboard.view');
     }
 }

@@ -39,6 +39,7 @@ abstract class ProductPayloadRequest extends FormRequest
                 Rule::unique('products', 'slug')->ignore($productId),
             ],
             'description' => ['nullable', 'string'],
+            'brand' => ['nullable', 'string', 'max:255'],
             'status' => ['sometimes', Rule::enum(ProductStatus::class)],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:1000'],

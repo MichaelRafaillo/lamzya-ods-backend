@@ -13,7 +13,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::query()->updateOrCreate(
+        $this->call(PermissionSeeder::class);
+        $this->call(RoleSeeder::class);
+
+        $admin = User::query()->updateOrCreate(
             ['username' => 'admin'],
             [
                 'name' => 'System Administrator',
@@ -25,15 +28,20 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => now(),
             ],
         );
+        $admin->syncRoles(['administrator']);
 
-        User::factory()
-            ->count(24)
-            ->create();
-
+        $this->call(StaffSeeder::class);
         $this->call(CatalogSeeder::class);
+        $this->call(InventoryOpsSeeder::class);
+        $this->call(CommerceConfigSeeder::class);
+        $this->call(CmsSeeder::class);
         $this->call(DriverSeeder::class);
         $this->call(CustomerSeeder::class);
         $this->call(OrderSeeder::class);
+        $this->call(AbandonedCheckoutSeeder::class);
+        $this->call(AnalyticsSeeder::class);
         $this->call(CustomerSegmentSeeder::class);
+        $this->call(RbacBackfillSeeder::class);
+        $this->call(SalesChannelProviderSeeder::class);
     }
 }

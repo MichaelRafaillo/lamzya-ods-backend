@@ -16,7 +16,7 @@ class BulkTransitionOrderStatusRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->can('viewAny', Order::class)
-            && ($this->user()?->canManageOrders() ?? false);
+            && ($this->user()?->can('orders.update_status') ?? false);
     }
 
     /**

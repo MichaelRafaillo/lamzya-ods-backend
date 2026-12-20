@@ -37,7 +37,10 @@ class AuthController extends Controller
 
     public function me(Request $request): UserResource
     {
-        return new UserResource($request->user());
+        $user = $request->user();
+        $user->load('roles');
+
+        return new UserResource($user);
     }
 
     public function logout(Request $request): JsonResponse

@@ -17,13 +17,34 @@ class UserResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $roles = $this->relationLoaded('roles')
+            ? $this->roles
+            : $this->roles()->get();
+
+        $roleNames = $roles->pluck('name')->values()->all();
+        $primaryRole = $this->role?->value
+            ?? ($roleNames[0] ?? null);
+
+        $permissions = $this->getAllPermissions()
+            ->pluck('name')
+            ->sort()
+            ->values()
+            ->all();
+
         return [
             'id' => $this->id,
             'name' => $this->name,
             'username' => $this->username,
             'email' => $this->email,
-            'role' => $this->role?->value,
-            'role_label' => $this->role?->label(),
+            'role' => $primaryRole,
+            'role_label' => $this->role?->label()
+                ?? ($roles->first()?->displayLabel()),
+            'roles' => $roles->map(static fn ($role): array => [
+                'id' => $role->id,
+                'name' => $role->name,
+                'label' => method_exists($role, 'displayLabel') ? $role->displayLabel() : $role->name,
+            ])->values()->all(),
+            'permissions' => $permissions,
             'avatar' => $this->avatar,
             'avatar_url' => $this->avatar_url,
             'is_active' => $this->is_active,

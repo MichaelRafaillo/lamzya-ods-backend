@@ -52,6 +52,7 @@ class PlaceOrderRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:1000'],
             'analytics_visitor_id' => ['nullable', 'uuid'],
             'analytics_session_id' => ['nullable', 'uuid'],
+            'analytics_event_id' => ['nullable', 'uuid'],
         ];
     }
 }

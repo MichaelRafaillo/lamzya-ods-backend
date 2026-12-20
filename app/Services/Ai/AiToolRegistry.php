@@ -93,7 +93,7 @@ class AiToolRegistry
 
     public function isAllowed(string $name, User $actor): bool
     {
-        if (! isset($this->tools[$name]) || ! $actor->canAccessStaffApp()) {
+        if (! isset($this->tools[$name]) || ! $actor->can('ai.chat.use')) {
             return false;
         }
 
